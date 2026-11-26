@@ -1,5 +1,5 @@
 [Desktop Entry]
-Exec=/home/lewis/Dev/config/bin/copyq-toggle-window
+Exec=/home/lewis/Dev/config/CopyQ/copyq-toggle-window
 Name=
 NoDisplay=true
 StartupNotify=false

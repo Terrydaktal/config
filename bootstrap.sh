@@ -549,7 +549,7 @@ echo "Restored Mousepad preferences from $REPO_DIR/mousepad/preferences.dconf"
 migrate_and_link "~/.local/share/applications/org.xfce.mousepad.desktop" "$REPO_DIR/applications/org.xfce.mousepad.desktop"
 
 # Chrome launcher wrapper
-migrate_and_link "~/.local/bin/google-chrome-fast" "$REPO_DIR/bin/google-chrome-fast"
+migrate_and_link "~/.local/bin/google-chrome-fast" "$REPO_DIR/chrome/google-chrome-fast"
 migrate_and_link "~/.config/chrome-flags.conf" "$REPO_DIR/chrome/chrome-flags.conf"
 
 # Systemd user units (already in repo)

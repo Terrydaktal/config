@@ -1,5 +1,6 @@
 """Check shortcut isolation without reading input devices or invoking actions."""
 
+import os
 import sys
 import unittest
 from pathlib import Path
@@ -9,7 +10,7 @@ import yaml
 
 MOUSE = "/dev/input/by-id/usb-04d9_USB_Gaming_Mouse-if01-event-kbd"
 LAUNCHER_KEYS = {"Super-grave", "C-grave", "C-Super-grave"}
-SCOPED_LAUNCH = "/home/lewis/Dev/config/bin/xremap-launch-scoped"
+SCOPED_LAUNCH = "/home/lewis/Dev/config/xremap/xremap-launch-scoped"
 LAUNCHER = {"launch": [SCOPED_LAUNCH, "/home/lewis/.local/bin/applicationlauncher"]}
 DEPTH_PREVIEW = {
     "launch": [
@@ -58,17 +59,33 @@ class MouseShortcutTests(unittest.TestCase):
             "C-Shift-Up": "F24",
             "C-Shift-Super-Up": "F24",
             "Super-5": {
-                "launch": [SCOPED_LAUNCH, "/home/lewis/Dev/config/bin/activate-or-launch-chrome.sh"]
+                "launch": [SCOPED_LAUNCH, "/home/lewis/Dev/config/chrome/activate-or-launch-chrome.sh"]
             },
         })
         for prefix in ("C-", "C-Super-"):
             for slot in range(1, 10):
-                command = ["/home/lewis/Dev/config/bin/launch-taskbar-app.sh", str(slot)]
+                command = ["/home/lewis/Dev/config/kwin/launch-taskbar-app.sh", str(slot)]
                 if prefix == "C-Super-" and slot == 4:
-                    command = ["/home/lewis/Dev/config/bin/firefox-new-window-fast"]
+                    command = ["/home/lewis/Dev/config/firefox/firefox-new-window-fast"]
                 expected[f"{prefix}{slot}"] = {"launch": [SCOPED_LAUNCH, *command]}
         self.assertEqual(self.maps[-1]["remap"], expected)
         self.assertTrue(self.maps[-1].get("exact_match"))
+
+    def test_repository_launch_targets_are_executable(self):
+        root = Path(__file__).resolve().parents[1]
+        targets = set()
+        for mapping in self.maps:
+            for action in mapping["remap"].values():
+                if not isinstance(action, dict):
+                    continue
+                for argument in action.get("launch", []):
+                    if argument.startswith(str(root) + "/"):
+                        targets.add(Path(argument))
+        self.assertTrue(targets)
+        for target in sorted(targets):
+            with self.subTest(target=target):
+                self.assertTrue(target.is_file())
+                self.assertTrue(os.access(target, os.X_OK))
 
     def test_no_modifiers_or_other_input_options_are_remapped(self):
         for config in self.configs:
