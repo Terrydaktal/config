@@ -77,10 +77,10 @@ if status is-interactive
     alias t 'lt'
     alias l 'la'
     alias codex 'codex --dangerously-bypass-approvals-and-sandbox'
+    alias f 'unearth --index-if-watched -CH -F --color=always --hyperlink'
+    alias ff 'unearth --index-if-watched "*" -CHl -F --color=always --hyperlink --sort date desc --reverse'
 
     # Functions
-    function f; unearth --index-if-watched -CH -F --color=always --hyperlink $argv; end
-    function ff; unearth --index-if-watched "*" -CHl -F --color=always --hyperlink --sort date desc --reverse $argv; end
     function cd; if set -q argv[1]; __zoxide_z $argv; else; set -l t (friz --height 40% --reverse --refresh-source-once --header="Select path" --source unearth --index "*" -d -H --color=never .); test -n "$t"; and if test -d "$t"; __zoxide_z "$t"; else; __zoxide_z (dirname -- "$t"); end; end; end
     function cdi; __zoxide_zi $argv; end
     function mkcd; command mkdir -p -- $argv; and cd -- $argv[1]; end
@@ -99,13 +99,144 @@ if status is-interactive
     end
     function expose; set -l target (realpath $argv[1]); set -l name (test (count $argv) -gt 1; and echo $argv[2]; or basename $argv[1]); ln -sf $target ~/.local/bin/$name; echo "Exposed $target as $name"; end; abbr -a expose expose
     function unexpose; set -l target "$HOME/.local/bin/"(basename $argv); if test -L $target; rm $target; echo "Unexposed $target"; else; echo "Error: $target is not a symlink in local bin"; end; end; abbr -a unexpose unexpose
-    function sudo
-        if test (count $argv) -ge 1; and test "$argv[1]" = "rm"
-            command sudo ~/.local/bin/trash $argv[2..-1]
-        else
-            command sudo $argv
+    # BEGIN sudo alias resolution
+    # Resolve literal aliases as argv, never as executable shell source.
+    function __sudo_resolve
+        set -l seen
+        set -l prefix
+        set -l literal 0
+        set -l lookup 1
+        while set -q argv[1]; and test -n "$argv[1]"
+            test $literal -eq 1; and break
+            switch "$argv[1]"
+                case command
+                    set -e argv[1]
+                    set literal 1
+                    continue
+                case env
+                    set -l env_command (command -s env)
+                    if test -z "$env_command"
+                        printf 'sudo: env executable not found\n' >&2
+                        return 2
+                    end
+                    string match -q '/*' -- "$env_command"; or set env_command "$PWD/$env_command"
+                    set -a prefix "$env_command"
+                    set -e argv[1]
+                    while set -q argv[1]; and string match -rq '^[A-Za-z_][A-Za-z0-9_]*=' -- "$argv[1]"
+                        string match -q 'PATH=*' -- "$argv[1]"; and set lookup 0
+                        set -a prefix "$argv[1]"
+                        set -e argv[1]
+                    end
+                    if not set -q argv[1]; or string match -q -- '-*' "$argv[1]"
+                        printf 'sudo: env requires literal assignments followed by a command; use an explicit executable for other env modes\n' >&2
+                        return 2
+                    end
+                    set literal 1
+                    continue
+            end
+            functions -q -- "$argv[1]"; or break
+            if contains -- "$argv[1]" $seen
+                printf 'sudo: alias cycle involving %s\n' "$argv[1]" >&2
+                return 2
+            end
+            set -a seen "$argv[1]"
+            set -l details (functions --details --verbose -- "$argv[1]")
+            if not string match -q 'alias *' -- "$details[5]"
+                # With sudo, nano is an external editor, not the user-session picker.
+                if test "$argv[1]" = nano
+                    break
+                end
+                printf 'sudo: %s is a shell function, not a command alias; use its external command explicitly\n' "$argv[1]" >&2
+                return 2
+            end
+            set -l definition (functions --no-details --color=never -- "$argv[1]")
+            if test (count $definition) -ne 3; or not string match -q '* $argv' -- "$definition[2]"
+                printf 'sudo: only single-command literal aliases can be elevated automatically\n' >&2
+                return 2
+            end
+            set -l body (string replace -r ' \$argv$' '' -- (string trim -- "$definition[2]"))
+            printf '%s\n' "$body" | read --local --tokenize-raw --list raw
+            or return 2
+            for token in $raw
+                # Quoted literal operators are data; unquoted shell syntax is not.
+                if string match -rq "^'([^'\\\\]|\\\\.)*'\$" -- "$token"; or string match -rq '^"([^"\\\\$()]|\\\\.)*"$' -- "$token"
+                    continue
+                end
+                set -l plain (string replace -ra '\\\\.' '' -- "$token")
+                if string match -rq "[\\s'\";|&<>\$()*?{}#]" -- "$plain"
+                    printf 'sudo: unsupported shell syntax in alias %s; use a literal command alias\n' "$argv[1]" >&2
+                    return 2
+                end
+            end
+            printf '%s\n' "$body" | read --local --tokenize --list words
+            or return 2
+            set argv $words $argv[2..-1]
         end
+        if not set -q argv[1]; or test -z "$argv[1]"
+            printf 'sudo: missing external command\n' >&2
+            return 2
+        end
+        if string match -q -- '-*' "$argv[1]"
+            printf 'sudo: the resolved command cannot be an option; use an explicit executable path\n' >&2
+            return 2
+        end
+        if test "$argv[1]" = rm
+            set argv[1] "$HOME/.local/bin/trash"
+        else if test (path basename -- "$argv[1]") = unearth
+            set -l index 2
+            while set -q argv[$index]
+                test "$argv[$index]" = --; and break
+                if test "$argv[$index]" = --index-if-watched
+                    set argv[$index] --live
+                end
+                set index (math $index + 1)
+            end
+        end
+        if string match -q '~/*' -- "$argv[1]"
+            set argv[1] "$HOME/"(string sub -s 3 -- "$argv[1]")
+        end
+        if test $lookup -eq 1
+            set -l executable (command -s -- "$argv[1]")
+            if test -n "$executable"
+                string match -q '/*' -- "$executable"; or set executable "$PWD/$executable"
+                set argv[1] "$executable"
+            end
+        end
+        string join0 -- $prefix $argv
     end
+
+    # Erasing also removes a previously loaded fish_prompt event handler.
+    functions -e sudo
+    function sudo
+        set -l original $argv
+        if test (count $argv) -eq 1; and test "$argv[1]" = -h
+            command sudo $original
+            return
+        end
+        argparse --name=sudo --stop-nonopt A/askpass b/background B/bell C/close-from= D/chdir= E preserve-env=? e/edit g/group= H/set-home h/host= help i/login K/remove-timestamp k/reset-timestamp l/list N/no-update n/non-interactive P/preserve-groups p/prompt= R/chroot= r/role= S/stdin s/shell T/command-timeout= t/type= U/other-user= u/user= V/version v/validate auth-type= approval-type= -- $argv
+        or return 2
+        if not set -q argv[1]; or set -q _flag_e; or set -q _flag_i; or set -q _flag_s; or set -q _flag_l; or set -q _flag_v; or set -q _flag_V; or set -q _flag_help; or set -q _flag_K
+            command sudo $original
+            return
+        end
+        set -l prefix_count (math (count $original) - (count $argv))
+        set -l prefix
+        if test $prefix_count -gt 0
+            set prefix $original[1..$prefix_count]
+        end
+        while set -q argv[1]; and string match -rq '^[A-Za-z_][A-Za-z0-9_]*=' -- "$argv[1]"
+            set -a prefix "$argv[1]"
+            set -e argv[1]
+        end
+        if not set -q argv[1]
+            command sudo $original
+            return
+        end
+        set -l resolved (__sudo_resolve $argv | string split0)
+        set -q resolved[1]; or return 2
+        command sudo $prefix $resolved
+    end
+    # END sudo alias resolution
     functions -e show_timestamp_after_command 2>/dev/null
     function show_timestamp_after_command --on-event fish_postexec
         set -l _cmd (string trim -- "$argv[1]")
