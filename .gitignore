@@ -1,2 +1,4 @@
 __pycache__/
 *.pyc
+.app-version/
+*.program-metadata.json
