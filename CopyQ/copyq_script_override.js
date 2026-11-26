@@ -1,3 +1,5 @@
+var COPYQ_TRANSIENT_MIME = 'application/x-assistant-dictation-transient';
+
 function copyqClipboardPayloadFromCurrentData() {
     var item = {};
     var formats = dataFormats();
@@ -50,6 +52,12 @@ global.onClipboardChanged = function() {
     // PRIMARY changes are selections, not explicit clipboard copies.
     if (!isClipboard()) {
         copyqDefaultOnClipboardChanged();
+        return;
+    }
+
+    // Transient dictation paste payloads must not be recorded in CopyQ history.
+    if (data(COPYQ_TRANSIENT_MIME).length > 0 ||
+        hasClipboardFormat(COPYQ_TRANSIENT_MIME)) {
         return;
     }
 

@@ -62,6 +62,26 @@ for (const owned of [true, false]) {
 }
 console.log('PASS: stale empty events preserve a current CopyQ offer; real empty copies still recover');
 
+{
+    const context = {
+        global: { onClipboardChanged() {} },
+        str: value => String(value),
+        isClipboard: () => true,
+        data: mime => mime === 'application/x-assistant-dictation-transient'
+            ? Buffer.from('1')
+            : Buffer.from('transient dictated text'),
+        dataFormats: () => ['text/plain', 'application/x-assistant-dictation-transient'],
+        hasClipboardFormat: mime => mime === 'application/x-assistant-dictation-transient',
+        saveData() { throw new Error('Must not record transient dictation in CopyQ history'); },
+        updateClipboardData() { throw new Error('Must not update clipboard data for transient dictation'); },
+        copy() { throw new Error('Must not republish transient dictation'); },
+        runAutomaticCommands() { throw new Error('Must not run automatic commands for transient dictation'); },
+    };
+    vm.runInNewContext(source, context);
+    context.global.onClipboardChanged();
+}
+console.log('PASS: transient dictation offers are ignored without modifying CopyQ history');
+
 if (!process.env.COPYQ_OVERRIDE_UNDER_TEST) {
     const ini = fs.readFileSync(path.join(__dirname, 'copyq-commands.ini'), 'utf8');
     const embedded = ini.split('\n').find(line => line.startsWith('1\\Command='));
