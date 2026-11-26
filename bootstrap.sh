@@ -529,7 +529,7 @@ migrate_and_link "$HOME/.codex/config.toml" "$REPO_DIR/codex/config.toml"
 chmod 600 "$REPO_DIR/codex/config.toml"
 
 # Native patched tmux loads the canonical config through ~/.tmux.conf.
-bash "$REPO_DIR/tmux-simple/link.sh"
+bash "$REPO_DIR/tmux/link.sh"
 
 # CopyQ autostart
 migrate_and_link "~/.config/autostart/com.github.hluk.copyq.desktop" "$REPO_DIR/autostart/com.github.hluk.copyq.desktop"
