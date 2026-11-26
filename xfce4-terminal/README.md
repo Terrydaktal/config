@@ -1,112 +1,118 @@
-# xfce4-terminal Configuration
+# Xfce Terminal
 
-This directory contains Xfce Terminal configuration files and key/mouse behavior customizations.
+Preferences for the locally modified Xfce Terminal build. The configuration
+enables features implemented in that build; installing these files alone does
+not add the patches to a stock terminal.
 
-## Files
+```text
+xfce4-terminal/
+|-- accels.scm              GTK action accelerators
+|-- terminalrc              Menubar and word-selection settings
+|-- xfce4-terminal.xml      Xfconf preferences
+`-- README.md
+```
 
-- `accels.scm`: GTK accelerator map for terminal actions.
-- `terminalrc`: terminal UI and word-character settings.
-- `xfce4-terminal.xml`: xfconf channel data for terminal behavior, appearance, and hyperlink handling.
+## Configuration Locations
 
-## `accels.scm`
+| Repository file | Desktop location |
+| --- | --- |
+| `accels.scm` | `~/.config/xfce4/terminal/accels.scm` |
+| `terminalrc` | `~/.config/xfce4/terminal/terminalrc` |
+| `xfce4-terminal.xml` | `~/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-terminal.xml` |
 
-- `copy` is bound to `Ctrl+C`.
-- `paste` is bound to `Ctrl+V`.
-- `zoom-in` and `zoom-out` are explicitly unbound.
-- Many other actions remain at defaults or commented.
-- With the patched terminal, `Ctrl+C` copies a native selection or the attached local tmux history selection without clearing it or scrolling to the bottom. Otherwise it reaches the foreground application, so application-owned selections such as Codex's can use their own copy handler.
-- With no selection, `Ctrl+C` can interrupt the foreground application. `Ctrl+Shift+C` remains available for SIGINT.
+These files need their own links or installation; `../bootstrap.sh` does not
+currently link them. Xfconf owns the live XML state, so do not replace its file
+while the channel is being written. A single live preference can instead be
+set through Xfconf, for example:
 
-## `terminalrc`
+```sh
+xfconf-query -c xfce4-terminal -p /misc-prefer-mouse-selection -n -t bool -s false
+```
 
-- `MiscShowMenubar=FALSE`.
-- `WordChars=-A-Za-z0-9_./?%&#+_~`.
+## Appearance And Session
 
-## `xfce4-terminal.xml`
+- Runs `~/.local/bin/fish` as a custom command, not as a login shell.
+- Uses `Hack Tight 11`; the font asset is in [Fish's font folder](../fish/fonts/hack-tight/).
+- Solid black background, white foreground, an explicit 16-color palette,
+  bright bold colors, and no theme-derived colors.
+- Non-blinking I-beam cursor, no scrollbar, and 50,000 lines of terminal history.
+- Hidden menubar, slim tabs, and a tab bar that is not always visible.
+- Bell, close confirmation, and the unsafe-paste dialog are disabled.
+- Word selection includes `-A-Za-z0-9_./?%&#+_~`.
+- The patched resize hints retain minimum/base sizes without character-cell
+  resize increments, allowing pixel-level window resizing.
 
-### Command and Session
+## Keyboard And Clipboard
 
-- Runs custom command `/home/lewis/.local/bin/fish`.
-- `command-login-shell=false`.
-- `run-custom-command=true`.
+Only uncommented entries in `accels.scm` override accelerators. Copy is
+`Ctrl+C`, paste is `Ctrl+V`, and new-tab, zoom-in, and zoom-out are explicitly
+unbound there. Commented entries are not active overrides.
 
-### Appearance and Behavior
+| Input | Patched terminal behavior |
+| --- | --- |
+| `Ctrl+C` with a native or attached local tmux history selection | Copies without clearing the selection or jumping to the bottom. |
+| `Ctrl+C` without either selection | Reaches the foreground application's own handler or interrupt handling. |
+| `Ctrl+Shift+C` | Remains available for SIGINT. |
+| `Ctrl+V` with text | Pastes the clipboard text. |
+| `Ctrl+V` without terminal-pasteable text in a detected Codex-like agent | Sends the encoded Ctrl+V to the application so it can handle richer clipboard formats, such as images. |
+| `Ctrl+Backspace` | Sends `ESC DEL`, the same sequence as Alt+Backspace, globally. Fish binds it to backward word deletion. |
+| `Shift+Enter`, `Ctrl+Enter`, or `Alt+Enter` in detected Codex/Gemini/agy sessions | Sends LF (`Ctrl+J`). |
+| Those modified Enter combinations with tmux in the foreground | Preserves the modifier using CSI-u so tmux can choose behavior for its active pane. |
 
-- Font: `Hack Tight 11`.
-- Background: solid black (`#000000000000`), darkness `1`.
-- Cursor shape: I-beam.
-- Scrollbar: none.
-- Scrollback lines: `50000`.
-- Menubar default: hidden.
-- Always-show-tabs: disabled.
-- Tab style: slim tabs enabled.
-- Bell: disabled.
-- Close confirmation: disabled.
-- Unsafe paste dialog: disabled.
+The clipboard fallback does not convert images to text. The receiving agent
+must support reading the clipboard itself. [CopyQ](../CopyQ/README.md) uses
+Ctrl+V for its automatic paste, so it follows this same path.
 
-### Colors
+## Mouse And Hyperlinks
 
-- Uses explicit 16-color palette.
-- Foreground: white.
-- Theme colors are not used (`color-use-theme=false`).
-- Bold-is-bright: enabled.
+Standard terminal behavior includes double-clicking to select text and then
+middle-clicking to paste that selection, and Ctrl+left-clicking a hyperlink to
+open it in its associated application. These are not additions from this fork.
 
-### Hyperlink and Mouse Handling
+The modified build adds middle-click hyperlink insertion and opening an
+existing local path by double-clicking to select it and then Ctrl+clicking it.
+The selected-path fallback accepts `file://` URIs, absolute paths, `~/...`, and
+paths relative to the terminal's current directory; nonexistent paths do not
+open. URI activation uses the actual click timestamp when available.
 
-- Hyperlinks enabled.
-- Open hyperlink trigger:
-  - button `1` (left click)
-  - modifier `4`
-- Insert hyperlink trigger:
-  - button `1`
-  - modifier `5`
-  - `misc-hyperlink-insert-middle-click=true`
-- `misc-middle-click-opens-uri=false`.
-- Directory click payload wrappers:
-  - prefix: `__XFCE_CLICK__:`
-  - suffix: `\x1f`
-- `misc-prefer-mouse-selection=false`: ordinary clicks reach applications such as htop and netmgr. Shift+drag makes a native terminal selection when an application captures the mouse.
+Configured hyperlink actions are Ctrl+left-click to open, Ctrl+Shift+left-click
+to insert, and middle-click to insert. Middle-click does not open a URI. On
+blank terminal space, the patched selection-paste fallback requires an active
+selection rather than blindly pasting an unrelated selection.
 
-`bootstrap.sh` links `~/.tmux.conf` and `~/.config/tmux-simple/tmux.conf` (or the
-equivalent under `XDG_CONFIG_HOME`) to `../tmux-simple/tmux.conf`. The installed
-`tmux` command is the patched native binary, not a Python launcher. A small Fish
-function selects the existing private session socket unless `-S`, `-L`, or an
-inherited `TMUX` selects another server. Attachment hooks preserve desktop
-clipboard access and automatically start the standalone `tmux-mosh` sizing
-helper when Mosh is detected. The previous configuration remains in
-`../legacy/tmux/tmux.conf`; foreign config files and links are not removed.
+`misc-prefer-mouse-selection=false` lets mouse-aware applications receive
+ordinary mouse events. Shift+drag remains available for native terminal
+selection. Automatic local-path detection is enabled and hyperlink tooltips
+are disabled.
 
-The active configuration enables application mouse forwarding and history
-browsing without a prefix or status bar. Dragging, double-clicking, and
-triple-clicking select text without changing the clipboard. `Ctrl+C` copies
-the selection without clearing it or jumping to the bottom; without a
-selection it leaves copy mode and forwards `Ctrl+C` to the foreground
-application. Typing returns to live input. Wheel scrolling and
-Shift+PageUp/Down browse retained history. Keep
-`misc-prefer-mouse-selection=false` so ordinary clicks reach mouse-aware
-applications. Shift+drag remains available for native terminal selection.
-These settings require the patched backend; do not load them into vanilla tmux.
-The config migration does not restart existing sessions or modify pi-opsec.
+## Fish Integration
 
-The terminal selection preference is stored in Xfconf; apply it in a running desktop session with `xfconf-query -c xfce4-terminal -p /misc-prefer-mouse-selection -n -t bool -s false`.
+Directory hyperlink insertion produces this input stream:
 
-## Mouse Behavior Notes
+```text
+directory hyperlink -> __XFCE_CLICK__:<directory><byte 0x1f>
+                    -> Fish xfce_click_handler
+```
 
-- Normal xfce4-terminal behavior:
-  - Double-click to highlight text, then middle-click to paste.
-  - Ctrl+click hyperlink to open in associated program.
-- Behavior added by the modified xfce4-terminal build:
-  - Middle-click hyperlink paste into terminal input.
-  - Double-click highlight, then Ctrl+click to open in associated program.
+The suffix is the actual unit-separator byte, not the literal text `\x1f`.
+With an otherwise empty command buffer, Fish changes directory using its
+directory-history-aware helper and repaints the prompt. With text already in
+the buffer, it removes the marker/control bytes and inserts the path without
+changing directory. See [Fish](../fish/README.md) for Ctrl+Up picking and the
+other navigation bindings.
 
-## Additional Patched Behavior (Not Previously Documented)
+Mouse back/forward is translated to Alt+Left/Alt+Right only when this terminal
+is the target application, by the [Wayland daemon](../wayland/README.md).
+Fish then calls `prevd`/`nextd` and repaints the prompt. This translation is not
+a terminal accelerator or a global replacement for browser back/forward.
 
-- Window resize hints were patched to remove `GDK_HINT_RESIZE_INC`, keeping only `GDK_HINT_MIN_SIZE | GDK_HINT_BASE_SIZE` (pixel-smooth resize behavior).
-- `Ctrl+Backspace` is intercepted for Codex/Gemini foreground sessions and sends `Ctrl+W` (`\x17`).
-- `Shift+Enter`, `Ctrl+Enter`, and `Alt+Enter` are intercepted for Codex/Gemini foreground sessions and send `Ctrl+J` (LF / `\n`).
-- Ctrl+click open fallback was added for selected text when no hyperlink is detected:
-  - opens only if the selected text resolves to an existing local path.
-  - supports `file://`, absolute paths, `~/...`, and relative paths resolved against terminal CWD.
-  - does nothing if the selected text is not an existing path.
-- Click-driven URI opens now pass the actual click event timestamp (`event->time`) into `gtk_show_uri_on_window(...)` (with fallback only when timestamp is `0`), instead of always relying on `gtk_get_current_event_time()`.
-- Middle-click selection paste fallback now requires an active selection; middle-click on blank terminal area no longer pastes by default.
+## Tmux Integration
+
+The [tmux configuration](../tmux/README.md) provides application mouse
+forwarding, retained history, explicit Ctrl+C copying, and terminal titles.
+It requires the patched native tmux backend and its installed integration
+helpers. Selection does not automatically copy to the clipboard.
+
+Keep application mouse forwarding enabled in the terminal. The terminal,
+tmux, and Fish are separate layers; their READMEs describe their respective
+settings rather than treating tmux behavior as an Xfce preference.

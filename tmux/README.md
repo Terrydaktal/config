@@ -1,0 +1,88 @@
+# Tmux
+
+Prefix-free controls for the patched native tmux backend. This is not a
+configuration for unmodified upstream tmux: options, selection behavior, and
+integration helpers depend on the local tmux build.
+
+```text
+tmux/
+|-- tmux.conf          Controls, history, mouse behavior, and titles
+|-- integration.conf   Clipboard/environment and Mosh hooks
+|-- tmux.fish          Private-socket selection wrapper
+|-- link.sh            Configuration symlink installer
+`-- README.md
+```
+
+## Installation Order
+
+1. Install the patched tmux executable and its companion helpers from the tmux
+   project. This directory does not build or install them.
+2. Ensure `~/.local/libexec/tmux/integration.conf`, `clipboard.sh`, and
+   `attach-environment.sh`, plus `~/.local/bin/tmux-mosh`, are installed.
+   The checked-in `integration.conf` describes that integration, but `link.sh`
+   does not install it into libexec.
+3. Run `bash tmux/link.sh` from the config repository root, or let
+   `bootstrap.sh` invoke it.
+4. Use the Fish wrapper for new tmux commands. Linking configuration does not
+   restart existing servers, replace their running configuration, or close sessions.
+
+`link.sh` creates these links, using an absolute `XDG_CONFIG_HOME` when set:
+
+| Target | Source |
+| --- | --- |
+| `~/.tmux.conf` | `tmux/tmux.conf` |
+| `~/.config/tmux-simple/tmux.conf` | The same `tmux/tmux.conf`, as a compatibility alias |
+| `~/.config/fish/functions/tmux.fish` | `tmux/tmux.fish` |
+
+The installer accepts missing targets and recognized links to this repository,
+including the old tmux-simple locations and the legacy main config. It refuses
+foreign files/links instead of removing them. The XDG compatibility path is
+not a second configuration to source. [Legacy tmux](../legacy/tmux/README.md)
+is retained separately and is not included by the active config.
+
+## Controls And History
+
+- No status bar, prefix, or inherited root/copy-mode bindings; history is
+  100,000 lines and the window follows the latest interacting/resizing viewer.
+- Ordinary clicks reach mouse-aware applications. Drag, double-click, and
+  triple-click select tmux history when the application does not own the mouse.
+- Ctrl+drag selects a rectangle; mouse-aware applications keep their gestures.
+- Selecting text does not copy automatically. Ctrl+C copies an existing
+  selection without clearing it or jumping to live output. With no selection,
+  it cancels copy mode and forwards Ctrl+C to the application.
+- Typing returns to live input with the patched backend. Wheel history moves
+  five lines per event and explicitly refreshes the client to avoid stale rows.
+- Shift+PageUp/Down explicitly browse history, including in mouse-aware apps.
+- Truecolor, hyperlinks, clipboard integration, and CSI-u extended keys are enabled.
+
+Keep [Xfce Terminal](../xfce4-terminal/README.md)'s
+`misc-prefer-mouse-selection=false` so applications receive their mouse input.
+Shift+drag still selects in the terminal itself.
+
+## Titles
+
+Titles include the tmux session and pane title. Codex-aware formatting uses
+the pane's actual working directory, task, activity spinner, attention state,
+and outdated-version marker when present. Formatting is evaluated inside
+tmux, without spawning an external command for every title update.
+
+## Socket And Environment Flow
+
+```text
+Fish tmux ARGS -> explicit -S/-L or inherited TMUX? -> native tmux unchanged
+              -> otherwise private socket -> native tmux -S .../server.sock ARGS
+client attach -> attach-environment.sh + tmux-mosh ensure
+new session   -> import client environment only if a client exists
+              -> tmux-mosh ensure
+selection copy -> clipboard.sh -> desktop clipboard
+```
+
+`tmux.fish` preserves the original arguments and selects
+`$XDG_RUNTIME_DIR/tmux-simple-UID/server.sock`, falling back to `/tmp` if the
+runtime directory is not absolute. It requires the socket directory to be
+owned by the user, not a symlink, and mode 0700.
+
+The integration avoids importing a detached client's nonexistent environment
+and does not blindly overwrite the desktop display variables with a headless
+client's values. The external clipboard helper preserves desktop clipboard
+access; `tmux-mosh` supplies sizing integration when Mosh is detected.

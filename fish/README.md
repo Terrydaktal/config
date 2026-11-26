@@ -1,84 +1,217 @@
-# fish Configuration
+# Fish
 
-This directory contains the active Fish shell configuration and related color tooling.
+Interactive shell functions, application aliases, path picking, directory
+history, and color configuration.
 
-## Files
+```text
+fish/
+|-- config.fish
+|-- test_sudo.py
+|-- fish_frozen_theme.fish
+|-- ls_colours.dircolors
+|-- print_extension_groups.sh
+|-- fonts/hack-tight/HackTight-Regular.ttf
+`-- README.md
+```
 
-- `config.fish`: main shell configuration.
-- `fish_frozen_theme.fish`: theme file used by Fish.
-- `ls_colours.dircolors`: dircolors source used to populate `LS_COLORS` and `EZA_COLORS`.
-- `print_extension_groups.sh`: helper script that prints grouped extension color mappings from `ls_colours.dircolors`.
-- `fonts/`: local font assets used by shell/UI tooling.
+## Installation And Dependencies
 
-## `config.fish` Behavior
+`config.fish` belongs at `~/.config/fish/config.fish` and
+`ls_colours.dircolors` at `~/.config/fish/ls_colours.dircolors`, normally as
+links to this repository. `bootstrap.sh` does not currently create these
+links. The theme file is Fish's generated frozen theme; the bundled font is
+used by [Xfce Terminal](../xfce4-terminal/README.md), not installed by sourcing
+the shell configuration.
 
-### Environment Variables
+The interactive functions depend on the configured local tools, notably
+zoxide, unearth, friz, twig, `~/.local/bin/copy`, and the local tree command.
+File opening uses `xdg-open` and the desktop's MIME associations. The tmux
+Fish wrapper is installed separately by [tmux/link.sh](../tmux/README.md).
 
-- `PASSGEN_PEPPER`: exported only if unset; value is redacted in this repo.
-- `JAVA_HOME`: `/usr/lib/jvm/java-21-openjdk-amd64`.
-- `LS_COLORS`: generated from `~/.config/fish/ls_colours.dircolors` using `dircolors -b` when absent or when the source mtime changes.
-- `EZA_COLORS`: set to `$LS_COLORS`.
+## Environment And Startup
 
-### Interactive-Only Setup (`if status is-interactive`)
+- De-duplicates inherited `PATH`, placing `~/.local/bin` first when present.
+  Interactive startup adds missing local-bin, Cargo-bin, and Java-bin paths.
+- Exports `JAVA_HOME=/usr/lib/jvm/java-17-openjdk`,
+  `HF_HOME=/data/.cache/huggingface`, and
+  `TRASH_EXCEPTIONS="paru makepkg yay trigger.sh"`.
+- Exports the redacted `PASSGEN_PEPPER` placeholder only when unset. A real
+  value must come from private environment configuration, not this repository.
+- Generates `LS_COLORS` from the configured dircolors file if empty or when
+  its recorded file modification time changes; sets `EZA_COLORS` to the same value.
+- Initializes zoxide only if its generated `__zoxide_z` function is absent.
+- Expands the anywhere abbreviation `*` to `{.,}*`.
+- If available, runs `nvidia-settings` PowerMizer configuration in the
+  background, guarded by `$XDG_RUNTIME_DIR/fsx-nvidia-powermizer`. A failed
+  launch removes the guard so another shell can retry.
 
-- Initializes zoxide: `zoxide init fish | source`.
-- Adds abbreviation `*` -> `{.,}*`.
-- De-duplicates inherited `PATH` entries, keeps `~/.local/bin` first when present, then retains the remaining paths and adds missing configured paths.
+Most functions and bindings below are interactive-only. The PCManFM alias is
+defined outside the interactive block.
 
-### Aliases
+## Aliases
 
 | Alias | Expansion |
-|---|---|
+| --- | --- |
 | `mv` | `~/.local/bin/copy --move` |
-| `rm` | `~/.local/bin/trash` |
 | `cp` | `~/.local/bin/copy` |
-| `tree` | `~/.local/bin/tree -FaG -L 2 -T 10 --hyperlink=auto --color=auto` |
+| `tree` | `~/.local/bin/tree -FaG -L 3 -T 10 --hyperlink=auto --color=auto` |
 | `mkdir` | `mkdir -p` |
-| `ls` | `twig -AFU` |
-| `la` | `ls -l` |
+| `ls` | `twig -FU --almost-all` |
+| `la` | `ls -la` |
 | `which` | `command twig --which --color always --hyperlink=auto` |
-| `pwd` | `ls -ldX` |
+| `pwd` | `ls -lnX` |
 | `dust` | `ls -Sa --sort size --reverse` |
 | `tile` | `tile_windows 3` |
-| `lt` | `tree` |
+| `lt`, `t` | `tree`, `lt` respectively |
+| `l` | `la` |
 | `pcmanfm` | `env GDK_DPI_SCALE=1.5 pcmanfm` |
+| `codex` | `codex --dangerously-bypass-approvals-and-sandbox` |
+| `f` | `unearth --index-if-watched -CH -F --color=always --hyperlink` |
+| `ff` | `unearth --index-if-watched "*" -CHl -F --color=always --hyperlink --sort date desc --reverse` |
 
-### Functions
+There is no ordinary `rm` alias in this Fish file. The alias-aware `sudo` wrapper
+redirects elevated `rm` to Trash. The Codex alias explicitly bypasses approvals and
+sandboxing, overriding the safer defaults in [Codex's file](../codex/README.md).
 
-| Function | Current behavior |
-|---|---|
-| `f` | Runs `unearth -CH -F --color=always --hyperlink` with passed args. |
-| `cd` | Uses `__zoxide_z` for explicit args. With no args, picks from `/tmp/fzf-history-$USER/universal-last-dirs-$fish_pid` via `friz`; falls back to generic `friz` picker. |
-| `cdi` | Runs `__zoxide_zi` with passed args. |
-| `mkcd` | Runs `mkdir -p` on the provided path and then `cd`s into the first argument. |
-| `nano` | Runs `command nano` for explicit args. With no args, picks from `/tmp/fzf-history-$USER/universal-last-files-$fish_pid` via `friz`; falls back to generic `friz` picker. |
-| `expose` | Symlinks a resolved path into `~/.local/bin`; optional second arg overrides symlink name. |
-| `unexpose` | Removes a symlink from `~/.local/bin` if the target exists and is a symlink. |
-| `sudo` | Rewrites `sudo rm ...` to `sudo ~/.local/bin/trash ...`; otherwise runs normal `sudo`. A failed trash operation is not retried as permanent `rm`. |
-| `show_timestamp_after_command` | `fish_postexec` hook that prints `[DD/MM/YY HH:MM:SS] <ms>.<us> ms elapsed` using `CMD_DURATION_NS`. |
-| `clipboard` | Copies stdin or file content to clipboard via `fish_clipboard_copy`. |
-| `smart_ctrl_backspace` | If command line is non-empty, runs `commandline -f backward-kill-word`. |
-| `smart_ctrl_up` | Context-aware `unearth` + `friz` path picker; chooses search mode by command prefix (`cd*`, `nano*`/`cat*`, default). Replaces current token when present; otherwise inserts selection. |
-| `__zoxide_auto_report` | `fish_postexec` hook: resolves command-path directories/parents and batches them into one zoxide update. |
-| `smart_enter` | Executes current command line (`commandline -f execute`). |
-| `xfce_click_handler` | Handles `__XFCE_CLICK__:` payloads. If buffer contains only click payload and it is a directory, changes directory via `__zoxide_cd`; otherwise cleans markers/control chars and pastes cleaned path into command line. |
+## Commands And Functions
 
-### Key Bindings
+| Function | Behavior |
+| --- | --- |
+| `cd PATH...` | Delegates explicit arguments to zoxide's `__zoxide_z`. `cd .` does not launch a picker. |
+| Plain `cd` | Picks recursive directories rooted at the current directory using the friz source command below, then navigates through zoxide. |
+| `cdi` | Calls zoxide's interactive `__zoxide_zi`. |
+| `mkcd PATH...` | Runs `mkdir -p --` for the arguments and, on success, changes into the first one. |
+| `nano ARGS...` | Runs the real nano command. |
+| Plain `nano` | Picks from a nonempty `/tmp/fzf-history-$USER/universal-last-files-$fish_pid`, otherwise invokes friz without that history input, then opens the selection. |
+| `expose PATH [NAME]` | Resolves a path and symlinks it into `~/.local/bin`, using the basename unless a name is supplied. |
+| `unexpose NAME` | Removes the corresponding local-bin symlink, refusing a non-symlink. |
+| `sudo COMMAND ...` | Resolves literal Fish aliases and their chains before invoking sudo; see below. |
+| `clipboard [FILE]` | Copies piped stdin, or the supplied file, using `fish_clipboard_copy`. |
 
-- Enter (`\r`) is rebound in insert/default modes to `smart_enter`.
-- `\x1f` is bound in insert/default modes to `xfce_click_handler`.
-- `\e[1;5A` is bound to `smart_ctrl_up` (Ctrl+Up sequence).
-- `\b` is bound to `smart_ctrl_backspace`.
+### Alias-aware sudo
 
-### Post-interactive setup
+The resolver and wrapper stay in `config.fish`. There is no separate command
+registry: the resolver identifies Fish-generated aliases, reads their single
+command body and safely tokenizes it. Nested aliases such as `l -> la -> ls ->
+twig`, self-wrappers such as `mkdir`, and explicit `command` wrappers share this
+mechanism. Binary paths are selected before elevation and made absolute without
+following symlinks; quoted arguments, empty arguments and literal metacharacters
+remain separate argv elements. No alias body is evaluated as shell source and
+no additional Fish process is started.
 
-- If `nvidia-settings` is available, the setting is launched once per graphical session in the background, guarded by `$XDG_RUNTIME_DIR/fsx-nvidia-powermizer` so shell startup is not blocked. Failed launches remove the marker and can be retried.
+Examples:
 
-## `print_extension_groups.sh`
+```fish
+sudo ls /root
+sudo la -S /root
+sudo -u root f pattern /root
+sudo ff /root
+sudo -- rm -- 'a file'
+```
 
-- Uses `LS_COLOURS_FILE` if set, else probes:
-  - `~/.config/fish/ls_colours.dircolors`
-  - `<script_dir>/fish/ls_colours.dircolors`
-  - `<script_dir>/ls_colours.dircolors`
-- Parses dircolors entries into extension/core/name style maps.
-- Prints grouped extension categories and core file type styles with truecolor descriptions.
+Two elevated-command policies apply after expansion:
+
+- `rm` uses `~/.local/bin/trash`, including after sudo options or a `command`
+  decorator. Failed trashing never falls back to permanent deletion. An explicit
+  executable path such as `/usr/bin/rm` deliberately bypasses this substitution.
+- Unearth's `--index-if-watched` option becomes `--live`, so elevated `f`/`ff`
+  do not use the daemon or create root-owned indexes. Rewriting stops at the
+  command's `--` boundary; explicit `unearth --index` remains explicit.
+
+Sudo flags and leading environment assignments are preserved. Native edit,
+shell, login, list, validation, version and help modes pass through unchanged;
+their operands are not interpreted as aliases. Simple `env NAME=value COMMAND`
+wrappers are supported, including the PCManFM alias; `env` executes an external
+command, not a Fish function. With an explicit `env PATH=...`, inner-command
+lookup is left to env. Other env option forms and unknown sudo options fail
+with an explanation rather than guessing command boundaries.
+
+Cycles, multi-command aliases, substitutions and dynamic shell syntax are
+rejected. Parent-shell operations such as `cd` cannot be elevated equivalently;
+other arbitrary functions require an explicit external command. `sudo nano`
+uses the external editor, not the user's interactive picker.
+
+The former `~/.config/fish/functions/sudo.fish` wrapper was disabled as
+`sudo.fish.disabled`; it must not be re-enabled alongside this implementation.
+Sourcing the main config also erases a previously loaded wrapper/event handler.
+Reload an existing shell with `source ~/.config/fish/config.fish`.
+
+Verification (behavior IDs: `SUDO-ALIAS`, `SUDO-ARGV`, `SUDO-POLICY`,
+`SUDO-OPTIONS`, `SUDO-REJECT`):
+
+```sh
+python3 -B -m unittest discover -s fish -p test_sudo.py -v
+```
+
+Tests load the production aliases and marked dispatcher, replacing only the
+final elevation boundary in memory with an exact-argv capture. They run in
+private HOME/XDG/PATH fixtures with no sudo executable or runnable target tools,
+so no privileged command is executed. A negative control confirms that the
+oracle rejects bypassed alias expansion.
+
+Plain `cd` uses this source pipeline; friz owns launching and refreshing
+unearth rather than consuming a shell pipe or the directory-history file:
+
+```sh
+friz --height 40% --reverse --refresh-source-once --header="Select path" \
+  --source unearth --index "*" -d -H --color=never .
+```
+
+The selected directory is passed to `__zoxide_z`. If a non-directory result is
+returned, the wrapper uses its parent directory. Cancelling an empty selection
+does not navigate. There is no `--timeout 60` or `--live-source` in this command.
+
+## Ctrl+Up Picker
+
+The search root starts as the current directory. If the current token names
+an existing directory, it searches there; if the token's parent exists, it
+searches that parent. A leading `~` is expanded to the home directory, so
+`nano ~` searches home. The whole current path token is replaced, including
+the `/etc` in a token under the cursor, rather than appending another path.
+
+| Command buffer at invocation | Results | Selecting a result |
+| --- | --- | --- |
+| Empty or whitespace-only | Files and directories | A directory changes the current directory; an existing file opens with `xdg-open` in its preferred application. The buffer is cleared and repainted. |
+| Starts with `cd` | Directories (`-d`) | Inserts an escaped path, replacing a nonempty current token. Does not execute the command. |
+| Starts with `nano` or `cat` | Files (`-f`) | Inserts an escaped path without executing. |
+| Other nonempty input | Files and directories | Inserts an escaped path without executing. |
+
+All modes use `--height 40% --reverse --refresh-source-once`, the `Select path`
+header, and `--source unearth --index "*" -H --color=never SEARCH_ROOT`.
+Only the command-specific file/directory filters vary. An invalid nonempty
+result in the empty-buffer branch falls back to insertion instead of opening.
+
+## Navigation And Bindings
+
+| Input | Handler |
+| --- | --- |
+| Enter (`\r`), insert/default modes | `smart_enter`: executes the command; no history-file flushing. |
+| Ctrl+Up (`ESC [1;5A`) | `smart_ctrl_up`. |
+| Alt+Left / Alt+Right, insert/default modes | `smart_prevd` / `smart_nextd`: Fish `prevd` / `nextd`, followed by prompt repaint. Named keys and legacy escape sequences are both bound. |
+| Alt+Backspace or `ESC DEL`, insert/default modes | `backward-kill-word`. The patched terminal also sends this sequence for Ctrl+Backspace. |
+| Unit separator (`0x1f`), insert/default modes | `xfce_click_handler`. |
+
+The [terminal's directory hyperlink insertion](../xfce4-terminal/README.md)
+uses `__XFCE_CLICK__:<path>` followed by byte `0x1f`. An otherwise empty
+command buffer and a directory result trigger `__zoxide_cd`. Existing command
+text instead keeps the path as input after markers/control bytes are removed.
+The handler repaints after navigation so the displayed directory is current.
+
+[Wayland mouse back/forward handling](../wayland/README.md) emits Alt+Left /
+Alt+Right only for Xfce Terminal. Fish's directory stack is distinct from
+zoxide's database: `__zoxide_auto_report` runs after commands and adds valid
+directory arguments and parents of existing file arguments to zoxide in one
+batch; that reporting does not navigate or build the `prevd` stack itself.
+
+## Prompt Hooks And Color Tooling
+
+`show_timestamp_after_command` prints the timestamp and elapsed milliseconds
+from `CMD_DURATION_NS` after execution. Its six fractional digits are the
+remaining nanoseconds within the millisecond. The separate `fish_prompt`
+hook `__restore_ibeam_cursor` prints `ESC [6 q` with builtin printf only when
+stdout is a terminal; it does not alter the recorded command duration.
+
+`print_extension_groups.sh` reads `LS_COLOURS_FILE` if set, otherwise probes
+the normal Fish dircolors path and script-relative paths. It parses extension,
+file-type, and named-file styles and prints colored groups/swatches to stdout;
+errors go to stderr. It does not modify the color file or shell environment.

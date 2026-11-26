@@ -1,0 +1,53 @@
+# SSH Client Configuration
+
+Client aliases, public authorized keys, and pinned host keys. Private keys
+and agent/keyring contents are deliberately not part of this folder.
+
+```text
+ssh/
+|-- config
+|-- authorized_keys
+|-- known_hosts-managed
+`-- README.md
+```
+
+## Files And Inputs
+
+`config` sets a 60-second server-alive interval, three missed replies, the
+standard `~/.ssh/id_ed25519` identity, and `IdentitiesOnly yes`. It reads both
+the managed host-key file and normal `~/.ssh/known_hosts`.
+
+Aliases `ai` and `windows` share an address but have distinct host-key aliases
+and pinned Ed25519 identities. Their configuration requires strict host-key
+checking and does not automatically update those pins. Other server aliases
+store their address, port, and non-root username in the file. Review these
+workstation/account-specific values before reuse.
+
+`authorized_keys` contains public keys permitted for incoming access to this
+account. Publishing a public key is different from granting access: installing
+this particular file grants the listed keys access under the server policy.
+`known_hosts-managed` contains the intentionally managed host-key records.
+Normal host-key discoveries remain in the user's separate known-hosts file.
+
+## Bootstrap Roles
+
+`bootstrap.sh` provisions these client files and incoming authorized keys;
+server policy lives in [etc/ssh](../etc/ssh/README.md). It supports:
+
+| Role | Behavior |
+| --- | --- |
+| `managed-target` (default) | Provisions incoming public-key access and the managed SSH configuration. |
+| `peer-workstation` | Also validates an existing outgoing Ed25519 identity, or creates a new unencrypted local one if the standard private/public paths are both absent. |
+
+Choose the intended role explicitly when provisioning a machine:
+
+```sh
+bash bootstrap.sh --role managed-target
+# or, for an outgoing workstation identity:
+bash bootstrap.sh --role peer-workstation
+```
+
+These are full-system bootstrap operations, not SSH-only installers. The
+script handles permissions and existing keys separately from ordinary config
+migration; it does not copy a private identity from this repository. A newly
+generated peer public key still needs deliberate enrollment on its targets.

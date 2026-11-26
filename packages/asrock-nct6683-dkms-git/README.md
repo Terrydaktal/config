@@ -4,6 +4,22 @@ This local package builds the latest `main` branch of
 [`branchmispredictor/asrock-nct6683`](https://github.com/branchmispredictor/asrock-nct6683)
 as `asrock-nct6683-dkms-git`.
 
+```text
+asrock-nct6683-dkms-git/
+|-- PKGBUILD
+|-- verify-dkms
+|-- 75-asrock-nct6683-dkms.hook
+|-- asrock-nct6683.modprobe
+|-- asrock-nct6683.modules-load
+`-- README.md
+```
+
+`PKGBUILD` consumes the upstream source and produces a pacman package.
+`verify-dkms` rebuilds/checks installed CachyOS kernels and reports whether
+their modules and activation files are correct. The pacman hook calls that
+verifier after relevant upgrades. The modprobe and modules-load files provide
+the alias and boot activation settings installed by the package.
+
 The package installs clean DKMS sources and a generated `dkms.conf` under
 `/usr/src/asrock-nct6683-<version>`. It also installs a pacman hook that runs
 after CachyOS kernel or header transactions. The hook rebuilds DKMS and checks
