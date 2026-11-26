@@ -11,7 +11,6 @@ Host ai
     User lewis
     HostKeyAlias ai
     HostKeyAlgorithms ssh-ed25519
-    UserKnownHostsFile ~/Dev/config/ssh/known_hosts-managed
     StrictHostKeyChecking yes
     CheckHostIP no
     UpdateHostKeys no
@@ -22,7 +21,6 @@ Host windows
     User lewis
     HostKeyAlias windows
     HostKeyAlgorithms ssh-ed25519
-    UserKnownHostsFile ~/Dev/config/ssh/known_hosts-managed
     StrictHostKeyChecking yes
     CheckHostIP no
     UpdateHostKeys no
