@@ -56,6 +56,9 @@ global.onClipboardChanged = function() {
     var item = copyqClipboardPayloadFromCurrentData();
 
     if (!copyqClipboardPayloadHasBytes(item)) {
+        // A queued empty event must not replace a newer CopyQ-owned offer.
+        if (hasClipboardFormat('application/x-copyq-owner'))
+            return;
         if (!copyqRestoreLastStoredClipboardItem())
             updateClipboardData();
         return;
@@ -82,6 +85,19 @@ global.onClipboardChanged = function() {
 };
 
 function runPasteWithYdotool() {
+    // The native activation supplies an immutable copy of the clicked item.
+    var imageMime = '';
+    var imageSha256 = '';
+    var imageFormats = ['image/png', 'image/jpeg', 'image/webp', 'image/bmp', 'image/gif'];
+    for (var i = 0; i < imageFormats.length; ++i) {
+        var image = data(imageFormats[i]);
+        if (image.length > 0) {
+            imageMime = imageFormats[i];
+            imageSha256 = str(sha256sum(image));
+            break;
+        }
+    }
+
     var runtime = str(env('XDG_RUNTIME_DIR'));
     if (!runtime)
         runtime = '/run/user/1000';
@@ -95,6 +111,8 @@ function runPasteWithYdotool() {
     var p = execute(
         'env',
         'YDOTOOL_SOCKET=' + socket,
+        'COPYQ_PASTE_MIME=' + imageMime,
+        'COPYQ_PASTE_SHA256=' + imageSha256,
         helper
     );
 

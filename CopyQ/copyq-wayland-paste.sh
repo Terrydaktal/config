@@ -10,6 +10,19 @@ exec 9>"$lock"
 
 flock -n 9 || exit 0
 
+expected_mime="${COPYQ_PASTE_MIME:-}"
+expected_sha256="${COPYQ_PASTE_SHA256:-}"
+if [[ -n "$expected_mime" || -n "$expected_sha256" ]]; then
+	if [[ "$expected_mime" != image/* || ! "$expected_sha256" =~ ^[0-9a-f]{64}$ ]]; then
+		printf 'copyq-wayland-paste: invalid selected-image fingerprint; paste cancelled\n' >&2
+		exit 7
+	fi
+	if ! command -v wl-paste >/dev/null || ! command -v sha256sum >/dev/null; then
+		printf 'copyq-wayland-paste: wl-paste or sha256sum was not found; image paste cancelled\n' >&2
+		exit 7
+	fi
+fi
+
 release_keys() {
 	ydotool key --key-delay 0 110:0 42:0 54:0 29:0 97:0 56:0 100:0 125:0 126:0 47:0 >/dev/null 2>&1 || true
 }
@@ -42,7 +55,10 @@ modifier_held() {
 }
 
 wait_for_paste_target() {
-	local active_class focus_tool deadline=$((SECONDS + 2))
+	local active_class focus_tool actual_sha256 saw_target=false deadline=$((SECONDS + 2))
+	if [[ -n "$expected_mime" ]]; then
+		deadline=$((SECONDS + 5))
+	fi
 	focus_tool=$(command -v kdotool || true)
 	# Plasma autostart does not inherit the interactive shell's Cargo PATH.
 	if [[ -z "$focus_tool" && -x "$HOME/.cargo/bin/kdotool" ]]; then
@@ -58,12 +74,24 @@ wait_for_paste_target() {
 		'' | null | *copyq* | plasmashell | org.kde.plasmashell | kwin | kwin_wayland)
 			;;
 		*)
-			return 0
+			saw_target=true
+			if [[ -z "$expected_mime" ]]; then
+				return 0
+			fi
+			# A format offer alone is not proof that the selected image can be read.
+			actual_sha256=$(timeout 1s wl-paste --no-newline --type "$expected_mime" 2>/dev/null | sha256sum) || actual_sha256=''
+			if [[ "${actual_sha256%% *}" == "$expected_sha256" ]]; then
+				return 0
+			fi
 			;;
 		esac
 		sleep 0.02
 	done
 
+	if [[ "$saw_target" == true && -n "$expected_mime" ]]; then
+		printf 'copyq-wayland-paste: selected image was not readable on the clipboard; paste cancelled\n' >&2
+		return 7
+	fi
 	printf 'copyq-wayland-paste: target focus was not confirmed; paste cancelled\n' >&2
 	return 6
 }

@@ -1,0 +1,10 @@
+[
+  {"id": "PASTE-IMAGE-READY", "mode": "ready", "exit_code": 0, "pastes": 1, "image_queries": 1},
+  {"id": "PASTE-IMAGE-DELAYED", "mode": "delayed", "exit_code": 0, "pastes": 1, "image_queries": 4},
+  {"id": "PASTE-IMAGE-EMPTY", "mode": "empty", "exit_code": 7, "pastes": 0, "image_queries": 0},
+  {"id": "PASTE-IMAGE-WRONG", "mode": "wrong", "exit_code": 7, "pastes": 0, "image_queries": 0},
+  {"id": "PASTE-IMAGE-UNAVAILABLE", "mode": "unavailable", "exit_code": 7, "pastes": 0, "image_queries": 0},
+  {"id": "PASTE-IMAGE-FAILED-TRANSFER", "mode": "partial-failure", "exit_code": 7, "pastes": 0, "image_queries": 0},
+  {"id": "PASTE-IMAGE-HUNG", "mode": "hung", "exit_code": 7, "pastes": 0, "image_queries": 0},
+  {"id": "PASTE-MODIFIER-DURING-IMAGE", "mode": "held-after-image", "exit_code": 5, "pastes": 0, "image_queries": 1}
+]

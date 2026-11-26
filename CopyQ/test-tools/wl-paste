@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+set -euo pipefail
+[[ "$*" == '--no-newline --type image/png' ]]
+printf '%s\n' "$*" >>"${PASTE_IMAGE_RECORD:?test-only image recorder}"
+case "${PASTE_IMAGE_MODE:-ready}" in
+ready)
+	cat "${PASTE_IMAGE_FIXTURE:?test-only image fixture}"
+	;;
+delayed)
+	checks=$(wc -l <"$PASTE_IMAGE_RECORD")
+	case "$checks" in
+	1) exit 1 ;;
+	2) exit 0 ;;
+	3) printf 'WRONG_IMAGE' ;;
+	*) cat "$PASTE_IMAGE_FIXTURE" ;;
+	esac
+	;;
+empty) ;;
+wrong) printf 'WRONG_IMAGE' ;;
+unavailable) exit 1 ;;
+partial-failure)
+	cat "$PASTE_IMAGE_FIXTURE"
+	exit 1
+	;;
+hung) exec sleep 10 ;;
+held-after-image)
+	printf 'CTRL=1\n' >"${WAYLAND_MODIFIER_STATE_FILE:?test-only modifier state}"
+	cat "$PASTE_IMAGE_FIXTURE"
+	;;
+*) exit 2 ;;
+esac

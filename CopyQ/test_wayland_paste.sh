@@ -11,6 +11,7 @@ export PATH="$temporary/bin:$PATH" XDG_RUNTIME_DIR="$temporary/runtime"
 export PASTE_TEST_RECORD="$temporary/keys"
 export PASTE_FOCUS_RECORD="$temporary/focus"
 export PASTE_FOCUS_MODE=ready
+unset COPYQ_PASTE_MIME COPYQ_PASTE_SHA256
 export WAYLAND_MODIFIER_STATE_FILE="$temporary/absent"
 bash "$here/copyq-wayland-paste.sh"
 if ! rg -qx -- 'key --key-delay 0 29:1 47:1 47:0 29:0' "$PASTE_TEST_RECORD"; then
