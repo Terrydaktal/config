@@ -275,10 +275,10 @@ switch to next activity=none,none,Switch to Next Activity
 switch to previous activity=none,none,Switch to Previous Activity
 toggle do not disturb=none,none,Toggle do not disturb
 
-[services][net.local.linux-dictation-rambler.desktop]
+[services][net.local.dictation-rambler.desktop]
 _launch=Num+-
 
-[services][net.local.linux-dictation-whisper.desktop]
+[services][net.local.dictation-whisper.desktop]
 _launch=Num++
 
 [services][org.kde.kscreen.desktop]
