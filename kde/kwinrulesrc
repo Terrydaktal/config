@@ -6,13 +6,12 @@ wmclass=plasmashell
 wmclassmatch=1
 
 [General]
-count=2
-rules=598aa704-a8d3-48fe-a403-c7db81433f75,applicationlauncher-window-branding
+Order=598aa704-a8d3-48fe-a403-c7db81433f75,applicationlauncher-window-branding
 
 [applicationlauncher-window-branding]
 Description=Application Launcher window branding
-wmclass=^applicationlauncher(?:-info-[0-9]+-[0-9a-f]{16})?$
-wmclassmatch=3
-wmclasscomplete=false
 desktopfile=applicationlauncher
 desktopfilerule=2
+wmclass=^applicationlauncher(?:-info-[0-9]+-[0-9a-f]{16})?$
+wmclasscomplete=false
+wmclassmatch=3
