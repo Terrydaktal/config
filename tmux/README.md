@@ -10,6 +10,7 @@ tmux/
 |-- integration.conf   Clipboard/environment and Mosh hooks
 |-- tmux.fish          Private-socket selection wrapper
 |-- link.sh            Configuration symlink installer
+|-- test_palette.py    Private-server test for desktop colours across viewer changes
 `-- README.md
 ```
 
@@ -41,6 +42,17 @@ not a second configuration to source. [Legacy tmux](../legacy/tmux/README.md)
 is retained separately and is not included by the active config.
 
 ## Controls And History
+
+The shared pane uses the white foreground and black background from the
+[desktop profile](../xfce4-terminal/xfce4-terminal.xml). With these defaults
+in `window-style`, applications can query the desktop colours even when the
+first viewer is Mosh or there are no viewers. Attaching XFCE later does not
+require an application to detect its colours again. Both viewers see the same
+application styling; the terminal's 16-colour palette is not rewritten.
+White is specified as the fixed 256-colour cube entry 231 so VTE applies
+faint text styling just as it does to the default foreground outside tmux.
+Literal RGB white answers the same palette query but does not dim in VTE.
+If you change the desktop foreground or background, update `window-style` to match.
 
 - No status bar, prefix, or inherited root/copy-mode bindings; history is
   100,000 lines and the window follows the latest interacting/resizing viewer.
