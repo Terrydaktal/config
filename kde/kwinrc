@@ -22,6 +22,7 @@ copyq-window-toggleEnabled=true
 desktop-depth-previewEnabled=true
 dictai-popup-guardEnabled=true
 dictai-positionerEnabled=true
+dictation-paste-traceEnabled=true
 magiclampEnabled=true
 squashEnabled=false
 wobblywindowsEnabled=true
