@@ -64,6 +64,10 @@ If you change the desktop foreground or background, update `window-style` to mat
   it cancels copy mode and forwards Ctrl+C to the application.
 - Typing returns to live input with the patched backend. Wheel history moves
   five lines per event and explicitly refreshes the client to avoid stale rows.
+  With copy-mode line numbers off, wheel browsing also refreshes a stale copy
+  of the pane history before scrolling, but leaves a selection's backing grid
+  intact. Scrolling a completed selection to the bottom preserves it until the
+  next downward wheel event.
 - Shift+PageUp/Down explicitly browse history, including in mouse-aware apps.
 - Truecolor, hyperlinks, clipboard integration, and CSI-u extended keys are enabled.
 
