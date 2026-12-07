@@ -275,7 +275,16 @@ if status is-interactive
 	            command zoxide add -- $paths
 	        end
 	    end
-	    function smart_enter; commandline -f execute; end
+	    function smart_enter
+	        set -l buffer (commandline --current-buffer | string collect --no-trim-newlines)
+	        set -l search
+	        set -l padding
+	        # Preserve a literal trailing bracket in a plain zoxide search.
+	        if string match -qr '\A(?<search>[ \t]*cdi?(?:[ \t]+[\p{L}\p{M}\p{N}._/-]+)+)\[(?<padding>[ \t]*)\n\z' -- "$buffer"
+	            commandline --replace -- "$search"'\['"$padding"
+	        end
+	        commandline -f execute
+	    end
 	    function xfce_click_handler; set -l marker "__XFCE_CLICK__:"; set -l buf (commandline -b); set -l trimmed (string trim -- "$buf"); if not string match -q "*$marker*" -- "$trimmed"; commandline -f repaint; return; end; set -l clicked (string replace -r "^.*$marker" "" "$trimmed"); set clicked (string trim -- "$clicked"); set clicked (string replace -a '\x1f' '' "$clicked"); set clicked (string replace -r '[[:cntrl:]]+' '' "$clicked"); set clicked (string replace -r '^--[[:space:]]+' "" "$clicked"); set -l before_marker (string replace -r "$marker.*\$" "" "$trimmed"); set before_marker (string replace -r '^--[[:space:]]+' "" -- (string trim -- "$before_marker")); if test -d "$clicked"; and test -z "$before_marker"; __zoxide_cd -- "$clicked"; commandline -r -- ""; commandline -f repaint; return; end; set -l cleaned (string replace -a $marker "" "$trimmed"); set cleaned (string replace -a '\x1f' '' "$cleaned"); set cleaned (string replace -r '[[:cntrl:]]+' '' "$cleaned"); set cleaned (string replace -r '^--[[:space:]]+' "" "$cleaned"); commandline -r -- "$cleaned"; commandline -f repaint; end
 
     # Binds
