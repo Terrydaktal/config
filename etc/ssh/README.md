@@ -19,8 +19,11 @@ X11 forwarding, agent forwarding, and tunnel devices are disabled. The file
 does not disable ordinary TCP port forwarding, which is distinct from
 `PermitTunnel` and is used by the Krfb SSH-tunnel arrangement.
 
-`bootstrap.sh` installs it at `/etc/ssh/sshd_config.d/99-security.conf`, validates
-sshd's configuration, reloads the daemon, and enables/starts the SSH service.
+`bootstrap.sh` validates the drop-in, installs it at
+`/etc/ssh/sshd_config.d/99-security.conf`, and validates the resulting sshd
+configuration. It enables/starts the SSH service and then reloads it. Bootstrap
+removes `20-cachyos-remote-admin.conf` only if it matches the known legacy installer
+policy verbatim.
 Other system SSH config/drop-ins can affect the final effective policy; this
 file is not a complete dump of it. Incoming authorized keys and bootstrap
 machine roles are documented in [`../../ssh`](../../ssh/README.md).

@@ -27,7 +27,8 @@ tmux/
 4. Use the Fish wrapper for new tmux commands. Linking configuration does not
    restart existing servers, replace their running configuration, or close sessions.
 
-`link.sh` creates these links, using an absolute `XDG_CONFIG_HOME` when set:
+`link.sh` creates these links. The paths shown under `~/.config` use
+`XDG_CONFIG_HOME` instead when it is set to an absolute path:
 
 | Target | Source |
 | --- | --- |
@@ -102,3 +103,12 @@ The integration avoids importing a detached client's nonexistent environment
 and does not blindly overwrite the desktop display variables with a headless
 client's values. The external clipboard helper preserves desktop clipboard
 access; `tmux-mosh` supplies sizing integration when Mosh is detected.
+
+## Palette Check
+
+From the repository root, run `python3 -B tmux/test_palette.py` with the
+patched tmux on `PATH`, or set `TMUX_BIN` to the binary to test. It starts a
+private server with the production `window-style` but no desktop hooks,
+checks the OSC 10/11 color replies before and after viewers attach, and
+removes the private server. Add `--render` to compare normal and faint text
+in VTE; that mode needs PyGObject, GTK 3, VTE 2.91, and a graphical session.

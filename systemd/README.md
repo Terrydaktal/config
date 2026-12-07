@@ -7,6 +7,7 @@ installation scope.
 ```text
 systemd/
 |-- user/
+|   |-- build-support/script_runtime.py
 |   |-- xremap-meta-keyboard.service
 |   |-- wayland-scroll-daemon.service
 |   |-- copyq-window-toggle-loader.service
@@ -23,7 +24,7 @@ systemd/
 | --- | --- | --- |
 | `xremap-meta-keyboard.service` | `xremap/meta-keyboard.yml`, configured by-id keyboard endpoints | Normalizes input, maps keys, blocks Ctrl+W, and launches scoped actions. Watches config/device changes. |
 | `wayland-scroll-daemon.service` | `wayland/wayland_scroll_daemon.py`; requires/starts after xremap | Modifier-wheel, mouse close, and terminal back/forward handling. |
-| `copyq-window-toggle-loader.service` | `CopyQ/ensure-copyq-window-toggle` | Waits for KWin and loads the installed CopyQ toggle script. A oneshot loader, not a second CopyQ process. |
+| `copyq-window-toggle-loader.service` | `CopyQ/ensure-copyq-window-toggle` | Waits for KWin's scripting interface and loads the tracked [CopyQ toggle script](../kde/kwin/scripts/copyq-window-toggle/README.md) directly if not already loaded. A oneshot loader, not a second CopyQ process. |
 | `copyq-show-window.service` | `~/.local/bin/copyq show` | On-demand fallback when the KWin toggle finds no CopyQ window; not enabled as a login target. |
 | `kde-refresh-powerdevil-after-lock.service` | `~/.local/bin/kde-refresh-powerdevil-after-lock` | Tracks brightness/lock signals and refreshes PowerDevil after unlock. |
 | `krfb-tunnel.service` | `~/repos/krfb/install/bin/krfb` and its Qt plugins | Starts the custom Krfb build; the unit allows localhost and denies other IP addresses for SSH-tunnel use. |
@@ -41,16 +42,19 @@ definition comes from the installed package, not this folder. Obsolete
 
 ## PowerDevil Helper
 
-`kde-refresh-powerdevil-after-lock` reads KDE D-Bus brightness and lock signals.
+`kde-refresh-powerdevil-after-lock` watches KDE brightness and lock signals
+with `dbus-monitor` and reads/restores brightness through `qdbus6`.
 It remembers validated brightness while unlocked, freezes tracking around
 locking, and on unlock reparses configuration, restarts
 `plasma-powerdevil.service`, waits two seconds, and restores the saved value.
 A ten-second cooldown rate-limits repeated refreshes; it is not an additional
 ten-second delay on every unlock. Its state file is
-`$XDG_RUNTIME_DIR/kde-refresh-powerdevil-after-lock.brightness`.
+`$XDG_RUNTIME_DIR/kde-refresh-powerdevil-after-lock.brightness` (or the same
+basename under `/run/user/$UID` when `XDG_RUNTIME_DIR` is unset).
 
 Use the [script versioning instructions](../build-support/README.md) to stamp
-the helper for standalone `--version` queries.
+the helper for standalone `--version` queries, which use the adjacent
+`build-support/script_runtime.py`.
 
 This is independent of the monitor-identity/compositor recovery helper
 described in [Wayland](../wayland/README.md).
@@ -60,7 +64,8 @@ described in [Wayland](../wayland/README.md).
 `bootstrap.sh` migrates/links these units at `~/.config/systemd/user/` and
 links the PowerDevil helper into `~/.local/bin/`. It reloads the user manager
 and enables the available startup units, including packaged ydotool, without
-starting/restarting all of them immediately. The programs, plugins, Python
+starting or restarting those units immediately. `copyq-show-window.service` is
+linked but not enabled. The programs, plugins, Python
 dependencies, input-device permissions, and kernel uinput support must also
 exist. Krfb and CopyQ builds are not installed by linking service definitions.
 

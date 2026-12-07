@@ -7,6 +7,7 @@ chrome/
 |-- chrome-flags.conf
 |-- google-chrome-fast
 |-- activate-or-launch-chrome.sh
+|-- build-support/              Standalone wrapper version reporting
 `-- README.md
 ```
 
@@ -14,15 +15,16 @@ chrome/
 
 | File | Input | Output/action |
 | --- | --- | --- |
-| `chrome-flags.conf` | Read by the installed Chrome launcher as `~/.config/chrome-flags.conf` | Browser startup switches. |
-| `google-chrome-fast` | Optional Chrome arguments | Executes `/usr/bin/google-chrome-stable`; without arguments requests a new window at `https://www.google.com/`. Explicit arguments pass through. |
+| `chrome-flags.conf` | Read by this workstation's Chrome launcher at `$XDG_CONFIG_HOME/chrome-flags.conf` | Browser startup switches. |
+| `google-chrome-fast` | Optional Chrome arguments | Executes `/usr/bin/google-chrome-stable`; without arguments requests a new window at `https://www.google.com/`. `--version` and `-V` report the wrapper version when passed alone; other arguments pass through. |
 | `activate-or-launch-chrome.sh` | No arguments; KWin windows and process command lines | Cycles existing main-profile Chrome windows, or starts the wrapper if none exist. |
 
 ```text
 Meta+5 -> xremap scoped launcher -> activate-or-launch-chrome.sh
        -> existing main-profile windows: activate/cycle
        -> none: ~/.local/bin/google-chrome-fast -> Google home page
-Ctrl+1-9 / Ctrl+Meta+1-9 -> taskbar launcher -> application's new-window action
+Ctrl+1-9 / Ctrl+Meta+1-3,5-9 -> taskbar launcher -> numbered app's launch action
+Ctrl+Meta+4 -> dedicated Firefox new-window helper
 ```
 
 The activation helper uses `~/.cargo/bin/kdotool`, a runtime lock, and process
@@ -48,11 +50,13 @@ process does not reload its command-line flags.
 ## Installation
 
 `bootstrap.sh` links `chrome-flags.conf` into `~/.config/` and links
-`~/.local/bin/google-chrome-fast` to this directory's wrapper. It does not
-install Chrome or rewrite the vendor's `google-chrome.desktop` entry. Desktop
-entries intended to use the no-argument Google-home behavior must invoke the
-wrapper. The Meta+5 mapping is in [xremap](../xremap/README.md); numbered
-new-instance launches use [the KWin taskbar helper](../kwin/README.md).
+`~/.local/bin/google-chrome-fast` to this directory's wrapper. The installed
+Chrome launcher looks under the launch environment's `$XDG_CONFIG_HOME`, so
+that variable must point to the directory containing the flags file. Bootstrap
+does not install Chrome or rewrite the vendor's `google-chrome.desktop` entry.
+Desktop entries intended to use the no-argument Google-home behavior must
+invoke the wrapper. The Meta+5 mapping is in [xremap](../xremap/README.md);
+numbered launches normally use [the KWin taskbar helper](../kwin/README.md).
 
 Bootstrap accepts a local-bin symlink to the current wrapper path. On older
 installations, retarget the symlink from `bin/google-chrome-fast` to

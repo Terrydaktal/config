@@ -102,10 +102,11 @@ profile using that Firefox installation; `user.js` is profile-specific.
 
 ## New Windows
 
-`firefox-new-window-fast` accepts no required input. It serializes activation,
-tries the running profile's `org.mozilla.firefox.*` D-Bus remote endpoint to
-open a new Google window, and otherwise starts `/usr/lib/firefox/firefox`
-with `--new-window https://www.google.com/`.
+`firefox-new-window-fast` accepts no required input. It uses a nonblocking
+runtime lock to skip overlapping requests and tries the first
+`org.mozilla.firefox.*` endpoint it finds on the user D-Bus to open a new
+Google window. If there is no matching endpoint or the call fails, it runs
+`/usr/lib/firefox/firefox --new-window https://www.google.com/`.
 
 [xremap](../xremap/README.md) uses this helper for Ctrl+Meta+4. It does not
 change Firefox's ordinary new-tab or home-page preferences. Ctrl+4 follows

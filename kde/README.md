@@ -45,10 +45,13 @@ kde/
 
 ## Shortcuts And File Associations
 
-`kglobalshortcutsrc` is the complete KDE shortcut state. It includes Meta+Z
-for Desktop Depth Preview, F24 for the CopyQ toggle, volume mute, task-manager
-activation, and application shortcuts. Enabled-key fields and default-key
-fields are separate; a printed default does not necessarily mean it is active.
+`kglobalshortcutsrc` stores KDE's global shortcuts. It includes Meta+Z for
+Desktop Depth Preview, F24 for the CopyQ toggle, volume mute, and application
+shortcuts. Meta+1–9 activates individual taskbar entries; Ctrl+Meta+Page Up
+or Page Down activates the previous or next taskbar entry. Adding Shift moves
+the active entry backward or forward instead. Enabled-key and default-key
+fields are separate: Klipper's automatic action popup still lists a default,
+but has no active binding.
 
 [xremap](../xremap/README.md) performs direct launches, key suppression, and
 key translations before KDE receives the normalized keyboard stream. The
@@ -69,12 +72,13 @@ Plasma and KWin also write these files while running, so a link is not a
 read-only deployment or an immediate live reload.
 
 The KWin plugin sources are separate from those links. Enabling a plugin in
-`kwinrc` does not build or install it. See
-[Desktop Depth Preview](kwin/effects/desktop-depth-preview/README.md) and
-[the CopyQ script](kwin/scripts/copyq-window-toggle/README.md). The
-applicationlauncher and dictation plugins referenced in `kwinrc` belong to
-their own projects and are not implemented here.
+`kwinrc` does not build or install it. The native
+[Desktop Depth Preview](kwin/effects/desktop-depth-preview/README.md) effect
+is built and installed separately; the user loader service can load
+[the CopyQ script](kwin/scripts/copyq-window-toggle/README.md) directly from
+the checkout. The applicationlauncher and dictation plugins referenced in
+`kwinrc` belong to their own projects and are not implemented here.
 
-Numbered new-instance launching is documented in [kwin](../kwin/README.md).
+Numbered app launching is documented in [kwin](../kwin/README.md).
 Monitor-change and lock/brightness recovery are documented in
 [Wayland](../wayland/README.md) and [systemd](../systemd/README.md).

@@ -25,24 +25,27 @@ This is the core background process. It performs the following roles:
 *   **Dynamic Mouse Grab**: To preserve 1000Hz gaming mouse performance, it only "grabs" the mouse when a modifier key (`Meta` or `Shift`) is held down and no physical mouse button is already pressed. Clicks that start before the modifier are left on the normal compositor path. Grab and ungrab transitions are serialized, roll back partial grabs, and publish the successful state only after the kernel operation completes.
 *   **Stable Mouse Selection**: Opens the real wheel/button endpoint through `/dev/input/by-id/usb-04d9_USB_Gaming_Mouse-event-mouse`, so it does not matter whether the kernel assigns the mouse endpoint to `event3`, `event4`, or another number.
 *   **Wheel Normalization**: Resolves wheel data at each input report boundary, prefers ordinary `REL_WHEEL` steps when both formats are present, and accumulates `REL_WHEEL_HI_RES` units as a fallback for high-resolution-only devices.
-*   **Input Swallowing**: It prevents grabbed mouse events such as modifier scroll and `Ctrl+Meta+Middle Click` from reaching the active application. Meta wheel actions are suppressed whenever Ctrl is also held. Terminal back/forward clicks are converted to `Alt+Left` / `Alt+Right` only in `xfce4-terminal`; otherwise ungrabbed clicks remain on the compositor path without a duplicate virtual event. `Ctrl+Meta+1-9` is handled by the separate `xremap-meta-keyboard` service, which normalizes the split keyboard endpoints and launches the numbered taskbar app directly.
+*   **Input Swallowing**: It prevents grabbed mouse events such as modifier scroll and `Ctrl+Meta+Middle Click` from reaching the active application. Meta wheel actions are suppressed whenever Ctrl is also held. Terminal back/forward clicks are converted to `Alt+Left` / `Alt+Right` only in `xfce4-terminal`; otherwise ungrabbed clicks remain on the compositor path without a duplicate virtual event. Numbered keyboard launch shortcuts belong to the separate `xremap-meta-keyboard` service.
 *   **Cleanup Logic**: Releases tracked virtual mouse buttons when modifier-driven mouse grabbing is dropped, and force-releases common modifiers/buttons on daemon shutdown so the desktop does not stay stuck in a grabbed state.
 
 ### 2. The Action Scripts
 These scripts are triggered by the daemon and use `kdotool` to interact with KWin's internal window IDs.
 
 *   **`meta-wheel-minimize-wayland`**: Minimizes the window ID captured by the daemon at the wheel event boundary, then records its validated ID in a locked, deduplicated stack. It retains a cursor lookup fallback when invoked directly.
-*   **`meta-wheel-restore-wayland`**: Validates the newest stacked ID, un-minimizes that specific window, and removes the entry only after restoration succeeds.
+*   **`meta-wheel-restore-wayland`**: Checks the newest stacked ID and removes it if KWin no longer finds the window after retries. Otherwise it unminimizes that window, removes the entry on success, and attempts to activate the window.
 *   **`meta-wheel-close-wayland`**: Requests closure of the window ID captured by the daemon at middle-click time, retrying that same target briefly. It retains a cursor lookup fallback when invoked directly; application close confirmation can still apply.
-*   **`~/Dev/config/kwin/launch-taskbar-app.sh`**: Parses your KDE task manager configuration and launches a **fresh instance** of the application at the specified position.
-*   **`~/Dev/config/firefox/firefox-new-window-fast`**: Opens Google in a Firefox window through the running profile's D-Bus remote endpoint, avoiding secondary Firefox startup and profile-lock validation. It starts Firefox normally when no remote endpoint exists.
+
+The keyboard mappings in [xremap](../xremap/README.md), not this daemon,
+invoke the [taskbar launch helper](../kwin/README.md) and
+[Firefox new-window helper](../firefox/README.md).
 
 ## Inputs, State, And Setup
 
 ```text
 physical keyboard endpoints -> xremap normalized keyboard -> modifier tracking
 physical mouse + current modifiers -> conditional grab and event forwarding
-  -> Meta wheel: captured window ID -> minimize/restore helpers
+  -> Meta scroll down: window under cursor -> minimize -> push window ID
+  -> Meta scroll up: restore the newest window ID in the stack
   -> Ctrl+Meta+middle: captured window ID -> close helper
   -> Shift wheel: KWin desktop Zoom action
   -> terminal back/forward: virtual Alt+Left/Right -> Fish prevd/nextd
@@ -112,14 +115,14 @@ reinitialization. See [systemd](../systemd/README.md).
 | Shortcut | Action | Logic |
 | :--- | :--- | :--- |
 | **Meta + Scroll Down** | Minimize Window | Targets the window under the cursor and coalesces same-direction events within one 200ms wheel burst. |
-| **Meta + Scroll Up** | Restore Window | Un-minimizes the last window in our stack. |
+| **Meta + Scroll Up** | Restore Window | Un-minimizes the last window in the stack and coalesces same-direction events within one 200ms wheel burst. |
 | **Ctrl + Meta + Middle Click** | Close Window | Captures the window under the cursor, then retries that same ID briefly until KWin removes it. |
 | **Mouse Back/Forward in `xfce4-terminal`** | Directory History | Emits `Alt+Left` / `Alt+Right`, which fish binds to `prevd` / `nextd`. |
 | **Mouse DPI button (mouse-originated launcher combination)** | Desktop Depth Preview | The mouse keyboard endpoint's Meta + Grave, Ctrl + Grave, and Ctrl + Meta + Grave combinations invoke KWin's existing `ToggleDesktopDepthPreview` action, the same action as Meta + Z. |
 | **Meta + Grave, Ctrl + Grave, or Ctrl + Meta + Grave on the keyboard** | Application Launcher | Opens `~/.local/bin/applicationlauncher` through the environment-scoped xremap launcher wrapper. |
 | **Numpad Enter** | Toggle Audio Mute | xremap emits `KEY_MUTE`, handled by KDE's Audio Volume mute shortcut. |
-| **Ctrl + Meta + [1-9]** | Launch New App | Handled directly by `xremap-meta-keyboard.service`. Slot 4 uses `firefox-new-window-fast` to open Google in a new Firefox window; the other slots run `launch-taskbar-app.sh N` to open a fresh instance of the Nth pinned app. |
-| **Ctrl + [1-9]** | Launch New App | Runs the generic taskbar helper for the selected slot, including slot 4. |
+| **Ctrl + Meta + [1-9]** | Launch App | Handled by `xremap-meta-keyboard.service`. Slot 4 uses `firefox-new-window-fast` to open Google in a new Firefox window; the other slots run `launch-taskbar-app.sh N` to request the Nth pinned app's new-window action or its normal launch. |
+| **Ctrl + [1-9]** | Launch App | Runs the generic taskbar helper for the selected slot, including slot 4. |
 | **Shift + Scroll** | Desktop Zoom | Triggers KWin Desktop Zoom via DBus; zero throttle (smooth). |
 | **Meta + Ctrl + Scroll** | No Action | Deliberately ignored so Ctrl-modified scrolling cannot minimize, restore, or zoom through the Meta wheel path. |
 

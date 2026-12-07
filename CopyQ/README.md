@@ -14,7 +14,8 @@ CopyQ/
 |-- test_wayland_paste.sh
 |-- test_wayland_image.sh
 |-- test_script_override.js
-|-- test-tools/                 Mock tools and paste-focus cases
+|-- test-tools/                 Mock tools and focus/image test cases
+|-- build-support/              Standalone helper version reporting
 `-- README.md
 ```
 
@@ -35,7 +36,7 @@ CopyQ/
 
 Single-clicking an item or pressing Enter on a selected CopyQ item calls the `global.paste()` override in `copyq-commands.ini`. The patched native main-window and tray activation paths pass the original exported item as the script's `data()` context. For PNG, JPEG, WebP, BMP and GIF payloads, the override supplies the helper with the image MIME type and SHA256 fingerprint through `COPYQ_PASTE_MIME` and `COPYQ_PASTE_SHA256`. It does not infer the selected image from whichever item or clipboard content happens to be current later. The override hides CopyQ, then runs `copyq-wayland-paste.sh` with `YDOTOOL_SOCKET` set to the user runtime socket.
 
-The helper uses `flock` so repeated activations do not overlap. It releases common stuck modifier keys, ensures `ydotoold` is reachable and starts either `ydotool.service` or `ydotoold.service` if needed. Instead of assuming a 30 ms sleep is long enough to restore focus, it asks KWin through `kdotool` until a non-CopyQ application is active. Empty focus and the Plasma desktop are not accepted as paste targets. Focus queries have a 200 ms timeout and the readiness loop has a two-second deadline for ordinary pastes or five seconds for image pastes. Image pastes additionally read the requested MIME data with `wl-paste` (one-second transfer timeout) and require its SHA256 to match the selected payload. Empty offers, failed transfers and different images are retried without sending Ctrl+V. Failure cancels with exit code 6 for missing target focus or 7 for an unverified image. Held modifiers are checked again after the wait.
+The helper uses `flock` so repeated activations do not overlap. It ensures `ydotoold` is reachable, starting either `ydotool.service` or `ydotoold.service` if needed, then checks for held modifiers before releasing potentially stuck virtual keys. Instead of assuming a 30 ms sleep is long enough to restore focus, it asks KWin through `kdotool` until a non-CopyQ application is active. Empty focus and the Plasma desktop are not accepted as paste targets. Focus queries have a 200 ms timeout and the readiness loop has a two-second deadline for ordinary pastes or five seconds for image pastes. Image pastes additionally read the requested MIME data with `wl-paste` (one-second transfer timeout) and require its SHA256 to match the selected payload. Empty offers, failed transfers and different images are retried without sending Ctrl+V. Failure cancels with exit code 6 for missing target focus or 7 for an unverified image. The helper checks the [Wayland daemon's modifier state](../wayland/README.md) again after the wait and cancels with exit code 5 if a modifier is held at either check.
 
 Once target focus and, where supplied, the selected-image fingerprint are confirmed, the helper sends exactly one `Ctrl+V`. This matches an ordinary clipboard paste, including XFCE Terminal's image-only fallback for Codex. `Shift+Insert` can select PRIMARY instead, so it is not used. The helper hashes image bytes without saving their contents to files or logs. The guard does not identify a particular text field, prevent another application from replacing the clipboard after the check, or prove that the receiving application accepted the paste. A manual `paste()` call without image data in its script context retains the focus-only behavior.
 
@@ -59,11 +60,11 @@ Enter/single-click item -> embedded paste override -> Wayland paste helper -> Ct
 
 The KWin script is in
 [`../kde/kwin/scripts/copyq-window-toggle`](../kde/kwin/scripts/copyq-window-toggle/).
-`ensure-copyq-window-toggle` waits for KWin, loads/starts the script, and is
-run by the user loader service. The desktop wrapper is a separate direct
-`kdotool` path, not a call to the F24 script. The desktop entry is tracked in
-[`../applications`](../applications/README.md); the custom CopyQ binary used
-at login is selected by [`../autostart`](../autostart/README.md).
+`ensure-copyq-window-toggle` runs in the user loader service. It waits for
+KWin and loads/starts the tracked script if it is not already loaded. The
+desktop wrapper uses `kdotool` directly, not the F24 script. The entry is
+tracked in [`../applications`](../applications/README.md); the custom CopyQ
+binary used at login is selected by [`../autostart`](../autostart/README.md).
 
 ## Installation
 
@@ -72,11 +73,12 @@ with CopyQ closed while replacing its preferences. The JavaScript source and
 the command-list's embedded override must agree; CopyQ runs the embedded copy,
 not `copyq_script_override.js` directly.
 
-The bootstrap links/enables the loader service and links the autostart entry,
-but does not install the custom CopyQ executable, the KWin script, the two
-CopyQ preference links, or the CopyQ desktop entry. Those are separate setup
-requirements. See [systemd](../systemd/README.md) for the unit paths and
-[xremap](../xremap/README.md) for keyboard translation.
+Bootstrap links/enables the loader service and links the on-demand show
+service and the autostart entry. The loader uses the KWin script straight from
+the checkout, so no separate KWin script package is required for this path.
+The custom CopyQ executable, the two CopyQ preference links, and the CopyQ
+desktop entry are separate setup. See [systemd](../systemd/README.md) for the
+unit paths and [xremap](../xremap/README.md) for keyboard translation.
 
 ## Clipboard Persistence
 

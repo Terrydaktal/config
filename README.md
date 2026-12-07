@@ -1,8 +1,8 @@
-# config
+# CachyOS workstation configuration
 
 Arch Linux / CachyOS KDE Plasma 6 (Wayland) workstation dotfiles, input and window-management automation, browser and clipboard helpers, native KWin plugins, local DKMS packaging, and bootstrap provisioning scripts.
 
-Each major subsystem includes its own focused `README.md` with detailed configuration tables and troubleshooting notes; this root document provides the repository map, script reference, provisioning order, runtime pipelines, and operational caveats.
+For a fresh setup, start with the [provisioning order](#1-workstation-provisioning-order) and review the [machine-specific settings](#notes--caveats) before running [bootstrap.sh](bootstrap.sh). For an existing system, use the [component index](#top-level-directories-overview) to find the instructions for the part you want to update.
 
 ---
 
@@ -69,6 +69,7 @@ config/
 │   ├── mkinitcpio.conf.d/20-wireless-regdb.conf
 │   ├── modprobe.d/cfg80211-regdom.conf
 │   ├── modules-load.d/uinput.conf
+│   ├── pacman.conf                             # Snapshot; bootstrap leaves package-manager settings alone
 │   ├── ssh/                                    # Hardened key-only sshd drop-in (99-security.conf)
 │   ├── systemd/system/nvidia-power-limit.service
 │   ├── udev/                                   # Monitor hotplug helper & HDD/RAPL/xremap/KWin udev rules
@@ -119,7 +120,7 @@ config/
 │   └── .nanorc
 ├── packages/                                   # Local Arch/CachyOS PKGBUILD definitions
 │   ├── README.md
-│   └── asrock-nct6683-dkms-git/                # ASRock NCT6683 sensor/fan DKMS package, hook & verifier
+│   └── asrock-nct6683-dkms-git/                # DKMS recipe, hook & verifier
 ├── pcmanfm/                                    # PCManFM & LibFM file-manager preferences
 │   ├── README.md
 │   ├── libfm.conf
@@ -144,6 +145,7 @@ config/
 │   ├── README.md
 │   ├── integration.conf
 │   ├── link.sh
+│   ├── test_palette.py
 │   ├── tmux.conf
 │   └── tmux.fish
 ├── wayland/                                    # Unified evdev Wayland mouse/scroll daemon & KWin window helpers
@@ -184,16 +186,16 @@ config/
 | `firefox/` | `user.js`, shared AutoConfig (`british-dictionary`, `reverse-autoscroll`), fast new-window helper & tests | Profile `user.js`, dictionary dir & AutoConfig installed | [firefox/README.md](firefox/README.md) |
 | `fish/` | Primary Fish shell config, alias-aware `sudo`, Ctrl+Up `friz`/`unearth` picker, colors, theme & `HackTight` font | Manual | [fish/README.md](fish/README.md) |
 | `git/` | Global `~/.gitconfig` (default `main`, `gh auth git-credential`) | Symlinked | [git/README.md](git/README.md) |
-| `kde/` | 13 KDE Plasma 6 / KWin config files + native Desktop Depth Preview effect & CopyQ KWin script | 13 top-level RC files symlinked; plugins manual | [kde/README.md](kde/README.md) |
+| `kde/` | 13 KDE Plasma 6 / KWin config files, native Desktop Depth Preview effect, and CopyQ KWin script | Links the preferences. The CopyQ loader reads the tracked script directly. Build the native effect separately. | [kde/README.md](kde/README.md) |
 | `keyd/` | Empty archive stub noting migration to `xremap` + `wayland` | No | [keyd/README.md](keyd/README.md) |
 | `kwin/` | Shared Plasma taskbar slot launcher (`launch-taskbar-app.sh`) | Invoked directly by `xremap` | [kwin/README.md](kwin/README.md) |
 | `legacy/` | Inactive archived `tmux` and X11 `xbindkeys` configurations | No | [legacy/README.md](legacy/README.md) |
 | `mousepad/` | Exported Mousepad dconf preferences | Imported via `dconf load` | [mousepad/README.md](mousepad/README.md) |
 | `nano/` | `~/.nanorc` key overrides (`Ctrl+S/O/Z/U/W/H`) | Manual | [nano/README.md](nano/README.md) |
-| `packages/` | Local Arch/CachyOS `asrock-nct6683-dkms-git` PKGBUILD & DKMS verifier | Built, installed & verified if missing/outdated | [packages/README.md](packages/README.md) |
+| `packages/` | Local ASRock fan driver and DKMS verifier | Builds if missing or activation files are incomplete. Verifies on every bootstrap run. | [packages/README.md](packages/README.md) |
 | `pcmanfm/` | PCManFM and LibFM preferences | Symlinked | [pcmanfm/README.md](pcmanfm/README.md) |
-| `ssh/` | Client `config`, `authorized_keys`, and `known_hosts-managed` | Linked & role-configured | [ssh/README.md](ssh/README.md) |
-| `systemd/` | 6 user-session `.service` units + `kde-refresh-powerdevil-after-lock` | Symlinked, reloaded & enabled | [systemd/README.md](systemd/README.md) |
+| `ssh/` | Client `config`, `authorized_keys`, and `known_hosts-managed` | Links the first two. SSH reads the managed host-key file in place. | [ssh/README.md](ssh/README.md) |
+| `systemd/` | Six user-session units and the PowerDevil recovery helper | Links all six and enables available session services. The CopyQ show unit starts on demand. | [systemd/README.md](systemd/README.md) |
 | `tmux/` | Prefix-free patched `tmux.conf`, integration hooks, `tmux.fish` wrapper & `link.sh` | Invokes `tmux/link.sh` | [tmux/README.md](tmux/README.md) |
 | `wayland/` | Unified evdev mouse/scroll daemon & KWin minimize/restore/close scripts | Service unit linked & enabled | [wayland/README.md](wayland/README.md) |
 | `xfce4-terminal/` | `accels.scm`, `terminalrc`, and Xfconf XML for patched Xfce Terminal | Manual | [xfce4-terminal/README.md](xfce4-terminal/README.md) |
@@ -206,7 +208,7 @@ config/
 ### Core Provisioning
 
 #### `bootstrap.sh`
-Restores user dotfiles, links systemd user services, snapshots selected `/etc` files, and applies privileged system configuration via `pkexec`.
+Restores user dotfiles, links systemd user services, and snapshots selected `/etc` files. The final stage requests administrator authentication to apply system configuration.
 
 - **Options**:
   - `--role managed-target` *(default)*: Links `~/.ssh/config` and `~/.ssh/authorized_keys`, installs the key-only `sshd` policy, and leaves any existing outgoing SSH client identity untouched.
@@ -219,7 +221,7 @@ Restores user dotfiles, links systemd user services, snapshots selected `/etc` f
   - Runs `tmux/link.sh` and `dconf load /org/xfce/mousepad/preferences/ < mousepad/preferences.dconf`.
   - Copies active `/etc` files (NetworkManager `20-connectivity.conf`, udev rules, `/usr/local/bin/kwin-monitor-change-reinit`, `nvidia-power-limit.service`, and UFW files) into the repository.
   - Reloads `systemd --user` and enables `wayland-scroll-daemon.service`, `xremap-meta-keyboard.service`, `copyq-window-toggle-loader.service`, `kde-refresh-powerdevil-after-lock.service`, `krfb-tunnel.service`, and `ydotool.service` (when available).
-  - Elevates once via `pkexec` to install `/etc/ssh/sshd_config.d/99-security.conf` and wireless regulatory files (`iw-regdomain`, `cfg80211-regdom.conf`, `20-wireless-regdb.conf`), install `wireless-regdb` and `hunspell-en_gb`, run `firefox/install-autoconfig.sh`, create `/usr/local/share/firefox-dictionaries`, build/install `asrock-nct6683-dkms-git` if needed, run `/usr/lib/asrock-nct6683/verify-dkms`, run `mkinitcpio -P`, and enable `systemd-timesyncd.service`, `nvidia-power-limit.service`, `ufw.service`, and `sshd.service` (plus `systemctl reload sshd.service`).
+  - The administrator stage installs the SSH and wireless regulatory settings, `wireless-regdb`, and `hunspell-en_gb`. It runs `firefox/install-autoconfig.sh` and sets up `/usr/local/share/firefox-dictionaries`. It installs `asrock-nct6683-dkms-git` if the package is missing or its activation files are incomplete, runs `verify-dkms`, rebuilds the installed system's initramfs images, and enables the available system services. It validates and reloads `sshd`.
 
 ---
 
@@ -244,7 +246,7 @@ Restores user dotfiles, links systemd user services, snapshots selected `/etc` f
 
 #### `kwin/launch-taskbar-app.sh`
 - **Inputs**: Required one-based taskbar slot `N` (typically `1`–`9`); reads the first `launchers=` line from `~/.config/plasma-org.kde.plasma.desktop-appletsrc`.
-- **Outputs / Behavior**: Resolves `applications:*`, `preferred://browser`, and `preferred://filemanager` to `.desktop` files, prefers `[Desktop Action new-window]` over `[Desktop Entry]` `Exec=`, strips desktop field codes, launches detached, and logs to `$XDG_RUNTIME_DIR/launch-taskbar-app.log` (or `/tmp/launch-taskbar-app.log`).
+- **Outputs / Behavior**: Resolves `applications:*`, `preferred://browser`, and `preferred://filemanager` to `.desktop` files. It prefers the `new-window` action when present and otherwise runs the normal `Exec=` command. The helper logs dispatch details to `$XDG_RUNTIME_DIR/launch-taskbar-app.log` (or `/tmp/launch-taskbar-app.log`). The launched application's output is discarded.
 
 ---
 
@@ -254,7 +256,7 @@ Restores user dotfiles, links systemd user services, snapshots selected `/etc` f
 - **`CopyQ/copyq-wayland-paste.sh`**: Standalone Wayland paste helper supporting `--version`/`-V` (when stamped). Uses `flock` (`$XDG_RUNTIME_DIR/copyq-ydotool-paste.lock`), releases stuck modifiers, ensures `ydotool.service`/`ydotoold.service` is reachable, polls `kdotool` until a non-CopyQ, non-Plasma window has focus, optionally verifies image clipboard payload SHA-256 via `wl-paste` when `COPYQ_PASTE_MIME` and `COPYQ_PASTE_SHA256` are supplied, and sends a single `Ctrl+V`. Exits `4` if `ydotoold` is unreachable, `6` if target focus is not confirmed, or `7` if image verification fails.
 - **`CopyQ/copyq_script_override.js`**: Source for the JavaScript clipboard-persistence and `global.paste()` override embedded inside `CopyQ/copyq-commands.ini` (skips transient dictation MIME `application/x-assistant-dictation-transient`).
 - **`CopyQ/copyq-toggle-window`**: Shows, focuses, or minimizes CopyQ directly via `kdotool` (or starts `copyq --start-server show`), referenced by `applications/net.local.copyq.desktop`.
-- **`CopyQ/ensure-copyq-window-toggle`**: Waits for KWin D-Bus readiness and loads/starts the installed `copyq-window-toggle` KWin script; run by `systemd/user/copyq-window-toggle-loader.service`.
+- **`CopyQ/ensure-copyq-window-toggle`**: Waits for KWin D-Bus and loads the checked-out `copyq-window-toggle` JavaScript if the script ID is missing. Runs via `systemd/user/copyq-window-toggle-loader.service`.
 - **`CopyQ/test_wayland_paste.sh`**, **`CopyQ/test_wayland_image.sh`**, **`CopyQ/test_script_override.js`**: Offline regression tests using mock tools under `CopyQ/test-tools/` without sending real input events.
 
 #### `kde/kwin/effects/desktop-depth-preview/`
@@ -285,7 +287,8 @@ Restores user dotfiles, links systemd user services, snapshots selected `/etc` f
 
 - **`tmux/link.sh`**: Validates and symlinks `~/.tmux.conf`, `${XDG_CONFIG_HOME:-$HOME/.config}/tmux-simple/tmux.conf` (compatibility alias), and `${XDG_CONFIG_HOME:-$HOME/.config}/fish/functions/tmux.fish`. Refuses to overwrite foreign files or unrecognized symlinks.
 - **`tmux/tmux.fish`**: Fish wrapper that routes ordinary `tmux` invocations to a private mode-`0700` socket at `$XDG_RUNTIME_DIR/tmux-simple-<uid>/server.sock` (falling back to `/tmp`) unless `-S`, `-L`, or `$TMUX` is already set.
-- **`fish/config.fish`**: Primary interactive Fish configuration featuring PATH deduplication, `LS_COLORS`/`EZA_COLORS` caching, `zoxide` auto-reporting, `friz`+`unearth` interactive `cd`/`nano`/`Ctrl+Up` pickers, `xfce4-terminal` hyperlink click handling (`0x1f`), alias-aware `sudo` (redirecting elevated `rm` to `~/.local/bin/trash` and rewriting `unearth --index-if-watched` to `--live`), and command-duration prompt hooks.
+- **`tmux/test_palette.py`**: Launches an isolated tmux server and checks palette changes through a pseudo-terminal. See the [tmux README](tmux/README.md) for the patched binary and optional rendering checks.
+- **`fish/config.fish`**: Sets up PATH, colors, zoxide, and prompt timings. The directory and Ctrl+Up pickers use friz and Unearth. Plain `nano` feeds its recent-file list to friz when available. It also handles Xfce Terminal hyperlink clicks and wraps `sudo` to resolve supported aliases and route elevated `rm` to the Trash.
 - **`fish/print_extension_groups.sh`**: Reads `LS_COLOURS_FILE` (or the default `ls_colours.dircolors`) and prints colorized extension/type swatches to stdout without modifying files.
 - **`fish/test_sudo.py`**: Python `unittest` suite exercising the alias-aware `sudo` resolver in isolated fixtures without executing real privileged commands.
 
@@ -296,7 +299,7 @@ Restores user dotfiles, links systemd user services, snapshots selected `/etc` f
 - **`systemd/user/kde-refresh-powerdevil-after-lock`**: Watches KDE ScreenSaver lock/unlock D-Bus signals, caches validated screen brightness in `$XDG_RUNTIME_DIR/kde-refresh-powerdevil-after-lock.brightness`, restarts `plasma-powerdevil.service` on unlock (10-second cooldown), and restores brightness. Supports `--version`/`-V` when stamped.
 - **`etc/udev/kwin-monitor-change-reinit`**: Triggered by `etc/udev/rules.d/99-kwin-reinit-on-hotplug.rules` on DRM hotplug events; fingerprints connected outputs via `kscreen-doctor --outputs`, caches them in `~/.cache/kwin-monitor-reinit/connected-displays`, and calls `qdbus6 org.kde.KWin /Compositor org.kde.kwin.Compositing.reinitialize` only when the connected display identity changes.
 - **`build-support/app_version.py`**, **`script_version.py`**, **`script_runtime.py`**: Computes `0.<history-generation>.<commit-count>-<build>` from `APP-VERSION`, full Git history, and `.app-version/state.json`; stamps adjacent `*.program-metadata.json` files (ignored by Git) verified at runtime by `script_runtime.py` on `--version`/`-V` for `chrome/google-chrome-fast`, `CopyQ/copyq-wayland-paste.sh`, and `systemd/user/kde-refresh-powerdevil-after-lock`.
-- **`packages/asrock-nct6683-dkms-git/`**: Local Arch/CachyOS `PKGBUILD` building upstream `branchmispredictor/asrock-nct6683` with DKMS sources, `asrock-nct6683.modules-load`, `asrock-nct6683.modprobe` (`nct6687` alias), pacman post-transaction hook (`75-asrock-nct6683-dkms.hook`), and `verify-dkms` checker.
+- **`packages/asrock-nct6683-dkms-git/`**: The [package recipe](packages/asrock-nct6683-dkms-git/PKGBUILD) packages the upstream driver as DKMS source. The module loader selects the driver at boot, the modprobe alias handles CoolerControl's `nct6687` request, and the pacman hook runs `verify-dkms` on kernel upgrades.
 
 ---
 
@@ -306,7 +309,7 @@ Restores user dotfiles, links systemd user services, snapshots selected `/etc` f
 
 1. **Clone to the expected checkout path** (`bootstrap.sh`, service units, and `xremap/meta-keyboard.yml` expect `~/Dev/config`):
    ```bash
-   git clone <repo-url> ~/Dev/config
+   git clone https://github.com/Terrydaktal/config ~/Dev/config
    cd ~/Dev/config
    ```
 2. **Review hardware- and machine-specific files before provisioning** (see [Notes & Caveats](#notes--caveats)):
@@ -326,13 +329,14 @@ Restores user dotfiles, links systemd user services, snapshots selected `/etc` f
    2. Migrates/symlinks user dotfiles, imports Mousepad dconf preferences, runs `tmux/link.sh`, configures SSH user files/role, and links Firefox `user.js`.
    3. Snapshots live `/etc` NetworkManager connectivity, udev rules, KWin hotplug helper, NVIDIA power-limit unit, and UFW rules into the repo (copy-only).
    4. Reloads `systemctl --user daemon-reload`.
-   5. Enables the six tracked/dependent systemd user services (`wayland-scroll-daemon`, `xremap-meta-keyboard`, `copyq-window-toggle-loader`, `kde-refresh-powerdevil-after-lock`, `krfb-tunnel`, `ydotool`).
-   6. Authenticates via `pkexec` to deploy `sshd` policy & wireless regdom, install `wireless-regdb` & `hunspell-en_gb`, run `firefox/install-autoconfig.sh`, populate `/usr/local/share/firefox-dictionaries`, build/install/verify `asrock-nct6683-dkms-git`, rebuild initramfs (`mkinitcpio -P`), and enable system services (`systemd-timesyncd`, `nvidia-power-limit`, `ufw`, `sshd`).
+   5. Enables available session services, including the input daemons, CopyQ script loader, PowerDevil recovery, KRFB tunnel, and the separately installed `ydotool.service`.
+   6. Applies the system files and packages listed under [bootstrap.sh](#bootstrapsh), then verifies DKMS, rebuilds the installed system's initramfs images, and enables system services.
 4. **Complete manual / separately managed component setups** not performed by `bootstrap.sh`:
-   - **Shells & editors**: Symlink `fish/config.fish` and `fish/ls_colours.dircolors` into `~/.config/fish/`, `bash/.bashrc` to `~/.bashrc`, `nano/.nanorc` to `~/.nanorc`, and `xfce4-terminal/*` into `~/.config/xfce4/` (see each folder's `README.md`).
-   - **CopyQ**: Close CopyQ, symlink `CopyQ/copyq.conf` and `CopyQ/copyq-commands.ini` into `~/.config/copyq/`, install the `kde/kwin/scripts/copyq-window-toggle/` KWin script, and install `applications/net.local.copyq.desktop` (plus dictation `.desktop` entries if used) into `~/.local/share/applications/`.
+   - **Shells & editors**: Follow the [Fish](fish/README.md), [Bash](bash/README.md), [Nano](nano/README.md), and [Xfce Terminal](xfce4-terminal/README.md) instructions for each file's destination and activation.
+   - **CopyQ**: Close CopyQ, symlink `CopyQ/copyq.conf` and `CopyQ/copyq-commands.ini` into `~/.config/copyq/`, and link `applications/net.local.copyq.desktop` into `~/.local/share/applications/` if you use that launcher. The session loader reads the KWin script from the checkout. See the [CopyQ README](CopyQ/README.md) for the paste helper and dependencies.
    - **Native KWin Depth Preview effect**: Build with `bash kde/kwin/effects/desktop-depth-preview/build.sh` and install the resulting `.so` matching the running KWin ABI.
    - **Optional `/etc` drop-ins**: Deliberately deploy `etc/modules-load.d/uinput.conf`, `etc/udev/rules.d/*`, `etc/udev/kwin-monitor-change-reinit`, `etc/iwd/main.conf`, `etc/NetworkManager/conf.d/*`, `etc/systemd/system/nvidia-power-limit.service`, and `etc/ufw/*` as appropriate for the target machine.
+   - **Pacman settings**: Review [etc/pacman.conf](etc/pacman.conf) against the target's live file. The snapshot includes the CoolerControl freeze and the workstation's CachyOS `znver4` repositories. Those repositories depend on a local `/etc/pacman.d/cachyos-v4-mirrorlist`.
 5. **Stamp versioned standalone scripts** (required for `--version` / `-V` on fresh checkouts or after editing those scripts):
    ```bash
    for entry in chrome/google-chrome-fast CopyQ/copyq-wayland-paste.sh \
@@ -397,14 +401,22 @@ bash kde/kwin/effects/desktop-depth-preview/build.sh
 sudo /usr/lib/asrock-nct6683/verify-dkms
 ```
 
+### 4. Cooling and boot updates
+
+After editing the [local DKMS package](packages/asrock-nct6683-dkms-git/README.md) recipe, rebuild and install the package explicitly. Bootstrap checks whether the package is installed and owns its activation files.
+
+CoolerControl's desktop package and daemon are pinned through `IgnorePkg` in the live `/etc/pacman.conf`. Check the active pin with `pacman-conf IgnorePkg`. That setting is independent of the local fan driver and its kernel upgrade hook.
+
+The custom SSH unlock USB is built separately from `~/Desktop/boot`. Bootstrap's `mkinitcpio -P` rebuilds the installed system's images. The USB builder includes its own early Wi-Fi regulatory inputs. On this workstation, the ASRock fan driver loads from the installed system after the USB initramfs hands off to the real root.
+
 ---
 
 ## Prerequisites & Dependencies
 
-- **Platform**: Arch Linux / CachyOS with **KDE Plasma 6** on **Wayland**, `systemd` (system + user managers), `pacman`, `mkinitcpio`, and `pkexec` (Polkit) for `bootstrap.sh`.
+- **Platform**: CachyOS with **KDE Plasma 6** on **Wayland**, `systemd` (system and user managers), `pacman`, `mkinitcpio`, and desktop Polkit authentication for `bootstrap.sh`. Individual user configurations can also be deployed separately on Arch Linux.
 - **Core system & runtime tools**:
   - Input & Wayland automation: `xremap`, `ydotool` (`ydotool.service`), `kdotool` (PATH or `~/.cargo/bin/kdotool`), `wl-clipboard` (`wl-paste`/`wl-copy`), `python3` with `evdev` and `PyYAML`, `/dev/uinput` kernel module and `input` group permissions.
-  - Desktop & system utilities: `qdbus6`, `kscreen-doctor`, `dconf`, `flock`, `openssh`, `ufw`, `wireless-regdb`, `hunspell-en_gb`, `gh` (GitHub CLI for Git HTTPS credentials).
+  - Desktop & system utilities: `qdbus6`, `kscreen-doctor`, `dconf` (required by bootstrap for Mousepad), `flock`, `openssh`, `ufw`, `wireless-regdb`, `hunspell-en_gb`, `gh` (GitHub CLI for Git HTTPS credentials).
   - Shell & CLI ecosystem (used by `fish/config.fish`): `fish`, `zoxide`, `unearth`, `friz`, `twig`, `xdg-open`, plus local helpers at `~/.local/bin/trash`, `~/.local/bin/copy`, and `~/.local/bin/tree`.
   - Test & build tooling: `node` (Node.js), `jq`, `rg`, `base64`, `cmake`, `ninja`, C++20 compiler, Qt 6.10+, ECM/KF6 6.26+, KWin dev libraries (for `desktop-depth-preview`), and `base-devel`, `dkms`, `linux-cachyos-headers` (for `asrock-nct6683-dkms-git`).
 - **Separately built local applications** (configured here, but built/installed from external repositories):
@@ -418,9 +430,9 @@ sudo /usr/lib/asrock-nct6683/verify-dkms
 
 ## Notes & Caveats
 
-- **Hardcoded repository path**: `bootstrap.sh` sets `REPO_DIR="$HOME/Dev/config"`, and multiple systemd user units and `xremap/meta-keyboard.yml` reference scripts under `~/Dev/config`. Cloning elsewhere requires updating those paths.
+- **Checkout path**. Bootstrap reads `$HOME/Dev/config`. Some user services and xremap actions use literal `/home/lewis/Dev/config` paths. Adjust those paths for a different account or checkout location before enabling the services.
 - **Migration helper writes back to the repository**: `migrate_and_link()` in `bootstrap.sh` copies a differing regular live file **into the repository** before moving the original to `*.bak` and creating the symlink. Inspect existing files and run `git status` / `git diff` after running `bootstrap.sh` so unintended live state is not committed.
-- **Asymmetric `/etc` handling**: `bootstrap.sh` *restores* `etc/ssh/sshd_config.d/99-security.conf` and wireless regulatory files to `/etc`, but only *snapshots* (copies live -> repo) `NetworkManager/conf.d/20-connectivity.conf`, `udev/rules.d/*`, `kwin-monitor-change-reinit`, `nvidia-power-limit.service`, and `ufw/*`. Other files under `etc/` (`iwd/main.conf`, `NetworkManager/conf.d/{30,40}-*`, `modules-load.d/uinput.conf`, `conf.d/wireless-regdom`) are tracked for manual deployment only.
+- **System file ownership**: Bootstrap restores the SSH daemon policy and wireless regulatory files to `/etc`. It copies live NetworkManager connectivity settings, udev rules, the monitor hotplug helper, the NVIDIA power-limit unit, and UFW settings into the checkout. Pacman, iwd, optional NetworkManager settings, and the uinput module list are available for manual deployment. See [etc/README.md](etc/README.md).
 - **Hardware-specific settings**: Device `/dev/input/by-id/` paths target a specific Corsair keyboard and Holtek USB gaming mouse; `packages/asrock-nct6683-dkms-git` targets ASRock NCT6683-family Super I/O sensors; `nvidia-power-limit.service` sets a 123 W GPU cap; `etc/iw-regdomain` selects `GB`; `kde/` files store workstation-specific monitor geometry and panel layouts; `etc/udev/kwin-monitor-change-reinit` assumes UID 1000. Review these before deploying to another machine.
 - **Security & secrets**: No private SSH keys, Codex auth/history, keyring data, or real `PASSGEN_PEPPER` values are tracked in this repository. Note that `bootstrap.sh` installs `ssh/authorized_keys` (granting incoming key-only access to the keys listed there), `etc/ssh/sshd_config.d/99-security.conf` sets `PermitRootLogin prohibit-password`, and `fish/config.fish` aliases `codex` to `codex --dangerously-bypass-approvals-and-sandbox` (deliberately overriding the stricter defaults in `codex/config.toml`).
 - **Live Plasma / Xfconf / CopyQ rewrites**: Running GUI apps overwrite their config files. Close CopyQ, PCManFM, or Plasma sessions as appropriate before replacing symlinked configs, and avoid restarting `xremap-meta-keyboard.service` during active work if any GUI app was launched via the direct fallback inside its cgroup.

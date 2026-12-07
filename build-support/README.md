@@ -35,16 +35,16 @@ the script with the declared version, source commit, and script hash. Stamping
 again for the same commit and script reserves a new build number.
 
 The runtime reader follows an installed script symlink to locate the stamp,
-checks its contents against the script hash, and prints the product and version
-without starting the application or allocating a build number. Regenerate
-the stamp after a script edit or when preparing a fresh checkout for version
-queries. Generated `*.program-metadata.json` files and `.app-version/`
-counters are ignored by Git.
+checks its contents against the script hash and any recorded input paths, and
+prints the product and version without starting the application or allocating
+a build number. Regenerate the stamp after an edit to the script or a recorded
+input, or when preparing a fresh checkout for version queries. Generated
+`*.program-metadata.json` files and `.app-version/` counters are ignored by Git.
 
 ## Tools
 
 | File | Input and output |
 | --- | --- |
 | `app_version.py` | Reads `APP-VERSION`, Git history, and the local counter. Outputs version metadata, with optional header and Cargo output modes. |
-| `script_version.py` | Reads a script and its version information. Writes its adjacent stamp. A release caller can supply `--declared-version` and optional versioned input paths. |
+| `script_version.py` | Reads a script and writes its adjacent stamp. A release caller can use `--declared-version` to preserve its own version without allocating a build number, and can record input hashes or expected-absent paths. |
 | `script_runtime.py` | Reads the script and adjacent stamp, verifies their identity, then prints the version. Component-local copies keep the runtime lookup next to each script. |

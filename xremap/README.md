@@ -102,7 +102,7 @@ number or backtick key is consumed instead of being forwarded to the application
 | Keyboard Meta+grave, Ctrl+grave or Ctrl+Meta+grave | Launch `~/.local/bin/applicationlauncher` through `xremap-launch-scoped`. |
 | Mouse-originated Meta+grave, Ctrl+grave or Ctrl+Meta+grave | Invoke KWin's `ToggleDesktopDepthPreview` action through D-Bus. No synthetic keyboard shortcut is sent. |
 | Meta+5 | Run `chrome/activate-or-launch-chrome.sh` to launch Chrome, activate it or cycle its existing windows. |
-| Ctrl+1-9 | Run `kwin/launch-taskbar-app.sh N` to request a fresh instance of the Nth pinned taskbar application. |
+| Ctrl+1-9 | Run `kwin/launch-taskbar-app.sh N` to launch the Nth pinned taskbar app, preferring its new-window action. |
 | Ctrl+Meta+1-3 or Ctrl+Meta+5-9 | Run `kwin/launch-taskbar-app.sh N` for the corresponding pinned application. |
 | Ctrl+Meta+4 | Run `firefox/firefox-new-window-fast` to open Google in a new Firefox window. |
 
@@ -137,9 +137,9 @@ virtual keyboard's modifier state.
 
 ## Downstream Responsibilities
 
-KWin handles emitted keys such as F24 and `KEY_MUTE`, as well as the depth-preview
-action invoked through D-Bus. These final actions are distinct from xremap's earlier
-shortcut matching.
+KWin handles F24 and the depth-preview action invoked through D-Bus. KDE's Audio
+Volume shortcut handles `KEY_MUTE`. These final actions are distinct from xremap's
+earlier shortcut matching.
 
 The separate [Wayland scroll daemon](../wayland/README.md) reads the normalized
 virtual keyboard for modifier state and handles Meta-scroll minimize/restore,

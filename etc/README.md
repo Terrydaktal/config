@@ -13,6 +13,7 @@ etc/
 |-- modprobe.d/cfg80211-regdom.conf
 |-- mkinitcpio.conf.d/20-wireless-regdb.conf
 |-- modules-load.d/uinput.conf
+|-- pacman.conf                         Package hold and CachyOS repositories
 |-- ssh/sshd_config.d/99-security.conf
 |-- systemd/system/nvidia-power-limit.service
 |-- udev/kwin-monitor-change-reinit
@@ -29,18 +30,30 @@ etc/
 
 | Files | What `bootstrap.sh` actually does |
 | --- | --- |
-| `iw-regdomain`, cfg80211 modprobe config, mkinitcpio wireless fragment | Preserves repository copies, restores them to `/etc`, ensures `wireless-regdb`, and rebuilds initramfs. |
-| SSH `99-security.conf` | Installs the repository policy, validates sshd, and reloads/enables the server. |
+| `iw-regdomain`, cfg80211 modprobe config, mkinitcpio wireless fragment | Uses the repository copies when present, seeds a missing copy from the live file, and restores the files to `/etc`. Ensures `wireless-regdb` and later rebuilds initramfs. |
+| SSH `99-security.conf` | Validates and installs the repository policy, checks the resulting configuration, enables/starts sshd, and reloads it. |
 | NetworkManager `20-connectivity.conf` | Copies the active system file into the repository; does not restore it from here. |
 | udev rules and monitor helper | Copies active files into the repository; does not install them from here. |
 | NVIDIA power-limit unit | Copies the active unit into the repository and enables the existing system service without starting it immediately. |
 | UFW files | Copies active state/rules into the repository and enables/starts UFW; does not restore these saved rule files. |
+| `pacman.conf` | Manual snapshot; bootstrap neither refreshes it from the system nor deploys it. Package commands use the live configuration. |
 | iwd, NetworkManager `30`/`40`, `conf.d/wireless-regdom`, `modules-load.d/uinput.conf` | Tracked here but not currently deployed by bootstrap. |
 
 Review machine paths, UID, hardware limits, network access, and existing live
 files before provisioning. The full bootstrap has privileged effects beyond
 these files, including package installation and DKMS verification. User-service
 definitions belong in [`../systemd/user`](../systemd/README.md), not here.
+
+## Pacman Snapshot
+
+[`pacman.conf`](pacman.conf) records this workstation's `/etc/pacman.conf`.
+`IgnorePkg = coolercontrol coolercontrold` keeps the currently installed versions
+of both packages out of routine upgrades; it does not install a specific version
+or build the [local fan-control driver](../packages/asrock-nct6683-dkms-git/README.md).
+The `cachyos-znver4`, `cachyos-core-znver4`, and `cachyos-extra-znver4` entries
+all include `/etc/pacman.d/cachyos-v4-mirrorlist`, which is not stored here.
+Review the architecture, live mirror files, and existing package policy before
+using this snapshot on another installation.
 
 ## Input And Hardware Files
 
@@ -55,7 +68,7 @@ input-device access still needs the appropriate permissions; this rule alone
 does not grant access to every `/dev/input/event*`. Both raw input access and
 virtual input injection are sensitive permissions.
 
-`99-hdd-scheduler.rules` selects `mq-deadline` for rotational `sd*` disks.
+`99-hdd-scheduler.rules` selects `mq-deadline` for rotational disks matching `sd[a-z]`.
 `99-rapl.rules` makes matching RAPL energy counters readable by monitoring
 tools. `nvidia-power-limit.service` is a oneshot system service that runs
 `nvidia-smi -pl 123` after `nvidia-persistenced.service`; 123 W is this machine's

@@ -22,9 +22,10 @@ Import from the repository root:
 dconf load /org/xfce/mousepad/preferences/ < mousepad/preferences.dconf
 ```
 
-`bootstrap.sh` performs this import when dconf is available. It writes only
-the tracked keys and does not reset the whole Mousepad subtree. Later changes
-made in Mousepad go to dconf, not automatically back into this export.
+`bootstrap.sh` requires `dconf` and stops if it is unavailable. The import
+writes only the tracked keys and does not reset the whole Mousepad subtree.
+Later changes made in Mousepad go to dconf, not automatically back into this
+export.
 
 ## Launching And File Types
 

@@ -19,6 +19,6 @@ working iwd installation and its [separate settings](../iwd/README.md).
 
 The target paths are `/etc/NetworkManager/conf.d/` with the same filenames.
 Bootstrap only snapshots the active connectivity file into this repository.
-It neither deploys all three drop-ins nor installs/switches the Wi-Fi backend.
+It does not deploy any of these drop-ins or install/switch the Wi-Fi backend.
 Applying network-service changes is a separate administrative step and can
 interrupt connectivity; reading these files does not change the live network.

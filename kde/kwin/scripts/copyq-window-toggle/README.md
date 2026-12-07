@@ -20,10 +20,11 @@ xremap -> F24 -> KWin script -> existing window toggle
                             -> no window: systemd user show service
 ```
 
-The script must be installed as a KWin script before the loader helper can
-load it. `CopyQ/ensure-copyq-window-toggle` waits for KWin and loads/starts
-the installed script through D-Bus; its service definition is in
-[`systemd/user`](../../../../systemd/README.md).
-Bootstrap links the loader unit but does not install this plugin package.
+`CopyQ/ensure-copyq-window-toggle` waits for KWin and checks whether the
+script is already loaded. If needed, it passes this checkout's
+`contents/code/main.js` to KWin through D-Bus, starts scripting, and verifies
+that the script remains loaded. Bootstrap links and enables the
+[loader unit](../../../../systemd/README.md) and links the on-demand show unit.
+No separate plugin-package install is required for the loader path.
 Full clipboard/paste behavior is documented in
 [CopyQ](../../../../CopyQ/README.md).

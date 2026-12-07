@@ -19,9 +19,10 @@ fish/
 `config.fish` belongs at `~/.config/fish/config.fish` and
 `ls_colours.dircolors` at `~/.config/fish/ls_colours.dircolors`, normally as
 links to this repository. `bootstrap.sh` does not currently create these
-links. The theme file is Fish's generated frozen theme; the bundled font is
-used by [Xfce Terminal](../xfce4-terminal/README.md), not installed by sourcing
-the shell configuration.
+links. The color-file path is hard-coded, even when Fish reads `config.fish`
+from another directory. The theme file is Fish's generated frozen theme; the
+bundled font is used by [Xfce Terminal](../xfce4-terminal/README.md), not
+installed by sourcing the shell configuration.
 
 The interactive functions depend on the configured local tools, notably
 zoxide, unearth, friz, twig, `~/.local/bin/copy`, and the local tree command.
@@ -86,13 +87,14 @@ sandboxing, overriding the safer defaults in [Codex's file](../codex/README.md).
 | `expose PATH [NAME]` | Resolves a path and symlinks it into `~/.local/bin`, using the basename unless a name is supplied. |
 | `unexpose NAME` | Removes the corresponding local-bin symlink, refusing a non-symlink. |
 | `sudo COMMAND ...` | Resolves literal Fish aliases and their chains before invoking sudo; see below. |
-| `clipboard [FILE]` | Copies piped stdin, or the supplied file, using `fish_clipboard_copy`. |
+| `clipboard [FILE]` | Copies stdin if it is not a terminal; otherwise reads the supplied file. Both use `fish_clipboard_copy`. |
 
 ### Alias-aware sudo
 
 The resolver and wrapper stay in `config.fish`. There is no separate command
 registry: the resolver identifies Fish-generated aliases, reads their single
-command body and safely tokenizes it. Nested aliases such as `l -> la -> ls ->
+command body and tokenizes it using Fish's `read --tokenize-raw` and
+`read --tokenize`. Nested aliases such as `l -> la -> ls ->
 twig`, self-wrappers such as `mkdir`, and explicit `command` wrappers share this
 mechanism. Binary paths are selected before elevation and made absolute without
 following symlinks; quoted arguments, empty arguments and literal metacharacters
@@ -206,8 +208,9 @@ batch; that reporting does not navigate or build the `prevd` stack itself.
 ## Prompt Hooks And Color Tooling
 
 `show_timestamp_after_command` prints the timestamp and elapsed milliseconds
-from `CMD_DURATION_NS` after execution. Its six fractional digits are the
-remaining nanoseconds within the millisecond. The separate `fish_prompt`
+from `CMD_DURATION_NS` after execution, falling back to zero if the shell does
+not supply a valid value. Its six fractional digits are the remaining
+nanoseconds within the millisecond. The separate `fish_prompt`
 hook `__restore_ibeam_cursor` prints `ESC [6 q` with builtin printf only when
 stdout is a terminal; it does not alter the recorded command duration.
 
