@@ -46,7 +46,7 @@ bash kde/kwin/effects/desktop-depth-preview/build.sh
 ```
 
 The script requires CMake, Ninja, a C++20 compiler, Qt 6.10+, ECM/KF6 6.26+,
-and compatible KWin development libraries. It uses a KWin-versioned build
+and KWin 6.8+ development libraries. It uses a KWin-versioned build
 directory under `$XDG_CACHE_HOME/desktop-depth-preview` (normally `~/.cache`),
 builds the effect, runs CTest, and prints the built `.so` path. It does not
 install the plugin or reload KWin.

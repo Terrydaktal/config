@@ -228,15 +228,16 @@ void DesktopDepthPreviewEffect::prePaintWindow(RenderView *view,
   effects->prePaintWindow(view, window, data);
 }
 
-void DesktopDepthPreviewEffect::paintWindow(const RenderTarget &renderTarget,
+bool DesktopDepthPreviewEffect::paintWindow(const RenderTarget &renderTarget,
                                             const RenderViewport &viewport,
                                             EffectWindow *window, int mask,
                                             const Region &deviceRegion,
                                             WindowPaintData &data) {
-  if (!isHidden(window)) {
-    effects->paintWindow(renderTarget, viewport, window, mask, deviceRegion,
-                         data);
+  if (isHidden(window)) {
+    return true;
   }
+  return effects->paintWindow(renderTarget, viewport, window, mask, deviceRegion,
+                              data);
 }
 
 void DesktopDepthPreviewEffect::grabbedKeyboardEvent(QKeyEvent *event) {

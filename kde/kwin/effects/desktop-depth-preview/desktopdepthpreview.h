@@ -24,7 +24,7 @@ public:
   QString debug(const QString &parameter) const override;
   void prePaintWindow(RenderView *view, EffectWindow *window,
                       WindowPrePaintData &data) override;
-  void paintWindow(const RenderTarget &renderTarget,
+  bool paintWindow(const RenderTarget &renderTarget,
                    const RenderViewport &viewport, EffectWindow *window,
                    int mask, const Region &deviceRegion,
                    WindowPaintData &data) override;

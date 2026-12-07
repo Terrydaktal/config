@@ -18,7 +18,7 @@ include(KDECompilerSettings NO_POLICY_SCOPE)
 find_package(Qt6 6.10 REQUIRED COMPONENTS Core Gui Widgets)
 find_package(KF6CoreAddons 6.26 REQUIRED)
 find_package(KF6GlobalAccel 6.26 REQUIRED)
-find_package(KWin REQUIRED COMPONENTS kwin)
+find_package(KWin 6.8 REQUIRED COMPONENTS kwin)
 
 kcoreaddons_add_plugin(desktop-depth-preview
     SOURCES
