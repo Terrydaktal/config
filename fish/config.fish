@@ -77,6 +77,7 @@ if status is-interactive
     alias t 'lt'
     alias l 'la'
     alias codex 'codex --dangerously-bypass-approvals-and-sandbox'
+    alias agy 'env -u SSH_CONNECTION -u SSH_CLIENT -u SSH_TTY agy'
     alias f 'unearth --index-if-watched -CH -F --color=always --hyperlink'
     alias ff 'unearth --index-if-watched "*" -CHl -F --color=always --hyperlink --sort date desc --reverse'
 
