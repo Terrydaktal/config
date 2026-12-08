@@ -1,0 +1,95 @@
+Subject: hwmon: nct6683: verify manual PWM writes on B650I Lightning WiFi
+
+After a cooldown the driver accepted a 50% PWM write, yet fan2 held the
+previous 69% for minutes. Verify the actual PWM output rather than just
+the requested-duty register. Retry with longer EC settling delays and
+return EIO if the observed output never matches. Keep the existing write
+behavior in firmware-controlled mode and on other boards.
+
+A similar lost-write failure was documented for another ASRock NCT6686D:
+https://lore.kernel.org/linux-hwmon/20260825092546.669450-2-jdahlin@gmail.com/
+
+---
+diff --git a/nct6683.c b/nct6683.c
+--- a/nct6683.c
++++ b/nct6683.c
+@@ -27,6 +27,7 @@
+ #include <linux/err.h>
+ #include <linux/init.h>
+ #include <linux/io.h>
++#include <linux/iopoll.h>
+ #include <linux/jiffies.h>
+ #include <linux/hwmon.h>
+ #include <linux/hwmon-sysfs.h>
+@@ -997,31 +998,59 @@
+ 	struct nct6683_data *data = dev_get_drvdata(dev);
+ 	int index = sattr->index;
+ 	unsigned long val;
++	unsigned int settle_us, attempt, max_attempts;
++	bool verify;
++	int ret = 0;
++	u8 applied = 0;
+ 
+ 	if (kstrtoul(buf, 10, &val) || val > 255)
+ 		return -EINVAL;
+ 
+ 	mutex_lock(&data->update_lock);
+-	nct6683_write(data, NCT6683_REG_FAN_CFG_CTRL, NCT6683_FAN_CFG_REQ);
+-	switch(data->customer_family) {
+-	case family_asrock_writable_pwm:
+-		usleep_range(50000, 51000);
+-		break;
+-	case family_mitac_generic:
+-	default:
+-		usleep_range(1000, 2000);
+-	}
++	settle_us = data->customer_family == family_asrock_writable_pwm ?
++		    50000 : 1000;
+ 
+-	nct6683_write(data, NCT6683_REG_PWM_WRITE(index), val);
+-	nct6683_write(data, NCT6683_REG_FAN_CFG_CTRL, NCT6683_FAN_CFG_DONE);
++	/*
++	 * A change can be lost on the B650I Lightning WiFi even though the
++	 * register writes complete. In manual mode, verify the live output
++	 * register and give the EC longer to accept each retry.
++	 */
++	verify = data->customer_family == family_asrock_writable_pwm &&
++		 dmi_match(DMI_BOARD_NAME, "B650I Lightning WiFi") &&
++		 (nct6683_read(data, NCT6683_REG_FAN_CTRL_MODE) & BIT(index));
++	max_attempts = verify ? 3 : 1;
++
++	for (attempt = 1; attempt <= max_attempts; attempt++) {
++		nct6683_write(data, NCT6683_REG_FAN_CFG_CTRL, NCT6683_FAN_CFG_REQ);
++		usleep_range(settle_us, settle_us + 1000);
++		nct6683_write(data, NCT6683_REG_PWM_WRITE(index), val);
++		nct6683_write(data, NCT6683_REG_FAN_CFG_CTRL, NCT6683_FAN_CFG_DONE);
++
++		if (pwm_set_delay)
++			usleep_range(pwm_set_delay, pwm_set_delay + 1000);
++		if (!verify)
++			break;
+ 
+-	if (pwm_set_delay) {
+-		usleep_range(pwm_set_delay, pwm_set_delay + 1000);
++		ret = read_poll_timeout(nct6683_read, applied, applied == val,
++					5000, 100000, false, data,
++					NCT6683_REG_PWM(index));
++		if (!ret)
++			break;
++		settle_us += 25000;
+ 	}
+ 
+ 	data->valid = false;
+ 	mutex_unlock(&data->update_lock);
+ 
++	if (ret) {
++		dev_warn_ratelimited(dev, "pwm%d requested %lu, still %u after %u attempts\n",
++				     index + 1, val, applied, max_attempts);
++		return -EIO;
++	}
++	if (attempt > 1)
++		dev_info_ratelimited(dev, "pwm%d applied %lu after %u attempts\n",
++				     index + 1, val, attempt);
++
+ 	return count;
+ }

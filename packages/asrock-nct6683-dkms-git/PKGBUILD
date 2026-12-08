@@ -1,5 +1,7 @@
+# shellcheck shell=bash disable=SC2034,SC2154
+# makepkg consumes package metadata and supplies srcdir and pkgdir.
 pkgname=asrock-nct6683-dkms-git
-pkgver=r12.c84d1276cb0e
+pkgver=r16.e748f025462f
 pkgrel=1
 pkgdesc='DKMS driver for PWM control on supported ASRock NCT6683/NCT6686 boards'
 arch=('any')
@@ -12,14 +14,21 @@ source=('git+https://github.com/branchmispredictor/asrock-nct6683.git#branch=mai
 	'verify-dkms'
 	'75-asrock-nct6683-dkms.hook'
 	'asrock-nct6683.modules-load'
-	'asrock-nct6683.modprobe')
-b2sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+	'asrock-nct6683.modprobe'
+	'b650i-pwm-write-retry.patch')
+b2sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP'
+	'd14c1a0eeb6d3266bd6aa915d38eb21e6bcc676deb9f092af0e3f17161c676289943ee11d62c196b8ed6d2f055830febfa36fe5bbe30f8b19b12de3f64528435')
 
 _srcname='asrock-nct6683'
 _dkmsname='asrock-nct6683'
 
+prepare() {
+	cd "$_srcname" || return
+	patch --batch --forward --fuzz=0 -p1 -i "$srcdir/b650i-pwm-write-retry.patch"
+}
+
 pkgver() {
-	cd "$_srcname"
+	cd "$_srcname" || return
 	printf 'r%s.%s' "$(git rev-list --count HEAD)" "$(git rev-parse --short=12 HEAD)"
 }
 

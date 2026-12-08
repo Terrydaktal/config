@@ -120,7 +120,7 @@ config/
 │   └── .nanorc
 ├── packages/                                   # Local Arch/CachyOS PKGBUILD definitions
 │   ├── README.md
-│   └── asrock-nct6683-dkms-git/                # DKMS recipe, hook & verifier
+│   └── asrock-nct6683-dkms-git/                # DKMS recipe, B650I PWM retry patch, hook & verifier
 ├── pcmanfm/                                    # PCManFM & LibFM file-manager preferences
 │   ├── README.md
 │   ├── libfm.conf
@@ -192,7 +192,7 @@ config/
 | `legacy/` | Inactive archived `tmux` and X11 `xbindkeys` configurations | No | [legacy/README.md](legacy/README.md) |
 | `mousepad/` | Exported Mousepad dconf preferences | Imported via `dconf load` | [mousepad/README.md](mousepad/README.md) |
 | `nano/` | `~/.nanorc` key overrides (`Ctrl+S/O/Z/U/W/H`) | Manual | [nano/README.md](nano/README.md) |
-| `packages/` | Local ASRock fan driver and DKMS verifier | Builds if missing or activation files are incomplete. Verifies on every bootstrap run. | [packages/README.md](packages/README.md) |
+| `packages/` | Local ASRock fan driver, B650I PWM write verification patch, and DKMS verifier | Builds if missing or activation files are incomplete. Verifies on every bootstrap run. | [packages/README.md](packages/README.md) |
 | `pcmanfm/` | PCManFM and LibFM preferences | Symlinked | [pcmanfm/README.md](pcmanfm/README.md) |
 | `ssh/` | Client `config`, `authorized_keys`, and `known_hosts-managed` | Links the first two. SSH reads the managed host-key file in place. | [ssh/README.md](ssh/README.md) |
 | `systemd/` | Six user-session units and the PowerDevil recovery helper | Links all six and enables available session services. The CopyQ show unit starts on demand. | [systemd/README.md](systemd/README.md) |
@@ -299,7 +299,7 @@ Restores user dotfiles, links systemd user services, and snapshots selected `/et
 - **`systemd/user/kde-refresh-powerdevil-after-lock`**: Watches KDE ScreenSaver lock/unlock D-Bus signals, caches validated screen brightness in `$XDG_RUNTIME_DIR/kde-refresh-powerdevil-after-lock.brightness`, restarts `plasma-powerdevil.service` on unlock (10-second cooldown), and restores brightness. Supports `--version`/`-V` when stamped.
 - **`etc/udev/kwin-monitor-change-reinit`**: Triggered by `etc/udev/rules.d/99-kwin-reinit-on-hotplug.rules` on DRM hotplug events; fingerprints connected outputs via `kscreen-doctor --outputs`, caches them in `~/.cache/kwin-monitor-reinit/connected-displays`, and calls `qdbus6 org.kde.KWin /Compositor org.kde.kwin.Compositing.reinitialize` only when the connected display identity changes.
 - **`build-support/app_version.py`**, **`script_version.py`**, **`script_runtime.py`**: Computes `0.<history-generation>.<commit-count>-<build>` from `APP-VERSION`, full Git history, and `.app-version/state.json`; stamps adjacent `*.program-metadata.json` files (ignored by Git) verified at runtime by `script_runtime.py` on `--version`/`-V` for `chrome/google-chrome-fast`, `CopyQ/copyq-wayland-paste.sh`, and `systemd/user/kde-refresh-powerdevil-after-lock`.
-- **`packages/asrock-nct6683-dkms-git/`**: The [package recipe](packages/asrock-nct6683-dkms-git/PKGBUILD) packages the upstream driver as DKMS source. The module loader selects the driver at boot, the modprobe alias handles CoolerControl's `nct6687` request, and the pacman hook runs `verify-dkms` on kernel upgrades.
+- **`packages/asrock-nct6683-dkms-git/`**: The [package recipe](packages/asrock-nct6683-dkms-git/PKGBUILD) applies the [B650I PWM write patch](packages/asrock-nct6683-dkms-git/b650i-pwm-write-retry.patch) to the upstream driver before packaging its DKMS source. The module loader selects the patched driver at boot, the modprobe alias handles CoolerControl's `nct6687` request, and the pacman hook runs `verify-dkms` on kernel upgrades.
 
 ---
 
@@ -403,7 +403,7 @@ sudo /usr/lib/asrock-nct6683/verify-dkms
 
 ### 4. Cooling and boot updates
 
-After editing the [local DKMS package](packages/asrock-nct6683-dkms-git/README.md) recipe, rebuild and install the package explicitly. Bootstrap checks whether the package is installed and owns its activation files.
+The [local DKMS package](packages/asrock-nct6683-dkms-git/README.md) verifies and retries manual PWM writes on the B650I Lightning WiFi. The retry patch is part of the packaged source, so DKMS uses it again after a CachyOS kernel upgrade. After editing the recipe or patch, rebuild and install the package explicitly. Bootstrap checks whether the package is installed and owns its activation files.
 
 CoolerControl's desktop package and daemon are pinned through `IgnorePkg` in the live `/etc/pacman.conf`. Check the active pin with `pacman-conf IgnorePkg`. That setting is independent of the local fan driver and its kernel upgrade hook.
 
