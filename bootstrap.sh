@@ -501,6 +501,12 @@ echo -e "\n=== 2. Migrating and symlinking configuration files ==="
 migrate_and_link "~/.config/kglobalshortcutsrc" "$REPO_DIR/kde/kglobalshortcutsrc"
 migrate_and_link "~/.config/kdeglobals" "$REPO_DIR/kde/kdeglobals"
 migrate_and_link "~/.config/kwinrc" "$REPO_DIR/kde/kwinrc"
+kwin_scripts_dir=${XDG_DATA_HOME:-"$HOME/.local/share"}/kwin/scripts
+resize_script="$kwin_scripts_dir/undo-window-resize"
+mkdir -p "$kwin_scripts_dir"
+if [[ ! "$resize_script" -ef "$REPO_DIR/kde/kwin/scripts/undo-window-resize" ]]; then
+	ln -sT "$REPO_DIR/kde/kwin/scripts/undo-window-resize" "$resize_script"
+fi
 migrate_and_link "~/.config/kwinrulesrc" "$REPO_DIR/kde/kwinrulesrc"
 migrate_and_link "~/.config/kcminputrc" "$REPO_DIR/kde/kcminputrc"
 migrate_and_link "~/.config/plasma-localerc" "$REPO_DIR/kde/plasma-localerc"

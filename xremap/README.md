@@ -74,13 +74,17 @@ Combining input state does not prevent device-specific mappings:
 
 - Holding Meta on the mouse and pressing Ctrl+1 on the keyboard can form one
   Ctrl+Meta+1 shortcut because modifiers are shared inside xremap.
-- The first YAML rule restricts its backtick combinations to the mouse's keyboard
+- The first keymap rule restricts its backtick combinations to the mouse's keyboard
   interface. It invokes KWin's desktop depth preview action.
 - Backtick combinations triggered on the physical keyboard reach the shared rule
   instead and open applicationlauncher. Holding the mouse's Meta button does not
   make a backtick key pressed on the keyboard count as a mouse-originated trigger.
 
-Both rules use `exact_match: true`: extra held modifiers do not automatically match
+- A mouse-only `modmap` hook records when its left Meta is down, forwarding the
+  original press and release. Only in that mode does keyboard Escape with Meta
+  invoke resize undo. Keyboard Meta+Escape still reaches KDE System Monitor.
+
+The keymap rules use `exact_match: true`: extra held modifiers do not automatically match
 a less-specific shortcut. The virtual keyboard output is a single device; it does
 not expose the original physical device identity to downstream shortcut consumers.
 
@@ -101,6 +105,7 @@ number or backtick key is consumed instead of being forwarded to the application
 |---|---|
 | Keyboard Meta+grave, Ctrl+grave or Ctrl+Meta+grave | Launch `~/.local/bin/applicationlauncher` through `xremap-launch-scoped`. |
 | Mouse-originated Meta+grave, Ctrl+grave or Ctrl+Meta+grave | Invoke KWin's `ToggleDesktopDepthPreview` action through D-Bus. No synthetic keyboard shortcut is sent. |
+| Mouse Meta held + keyboard Escape | Invoke KWin's `UndoLastWindowResize` action through D-Bus. |
 | Meta+5 | Run `chrome/activate-or-launch-chrome.sh` to launch Chrome, activate it or cycle its existing windows. |
 | Ctrl+1-9 | Run `kwin/launch-taskbar-app.sh N` to launch the Nth pinned taskbar app, preferring its new-window action. |
 | Ctrl+Meta+1-3 or Ctrl+Meta+5-9 | Run `kwin/launch-taskbar-app.sh N` for the corresponding pinned application. |

@@ -21,6 +21,7 @@ kde/
 |-- mimeapps.list
 |-- kwin/effects/desktop-depth-preview/ Native effect source and tests
 |-- kwin/scripts/copyq-window-toggle/   KWin script and metadata
+|-- kwin/scripts/undo-window-resize/    Per-window manual resize undo
 `-- README.md
 ```
 
@@ -78,6 +79,10 @@ is built and installed separately; the user loader service can load
 [the CopyQ script](kwin/scripts/copyq-window-toggle/README.md) directly from
 the checkout. The applicationlauncher and dictation plugins referenced in
 `kwinrc` belong to their own projects and are not implemented here.
+
+Bootstrap links [Undo Last Window Resize](kwin/scripts/undo-window-resize/README.md)
+into the per-user KWin scripts directory. Mouse Meta + keyboard Escape invokes
+it via xremap; the KWin action has no separate keyboard binding by default.
 
 Numbered app launching is documented in [kwin](../kwin/README.md).
 Monitor-change and lock/brightness recovery are documented in

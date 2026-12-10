@@ -32,10 +32,19 @@ class MouseShortcutTests(unittest.TestCase):
         cls.configs = [yaml.safe_load(path.read_text()) for path in CONFIG_PATHS]
         cls.maps = [mapping for config in cls.configs for mapping in config["keymap"]]
 
-    def test_only_one_override_before_shared_map(self):
-        self.assertEqual(len(self.maps), 2)
+    def test_scoped_overrides_before_shared_map(self):
+        self.assertEqual(len(self.maps), 3)
         self.assertEqual(self.maps[0]["device"], {"only": MOUSE})
-        self.assertNotIn("device", self.maps[1])
+        self.assertNotIn("device", self.maps[-1])
+
+    def test_mouse_meta_escape_only_undoes_resize_in_mouse_mode(self):
+        expected = dict(DEPTH_PREVIEW)
+        expected["launch"] = [*expected["launch"][:-1], "UndoLastWindowResize"]
+        rule = self.maps[1]
+        self.assertEqual(rule["mode"], "mouse-meta")
+        self.assertTrue(rule["exact_match"])
+        self.assertNotIn("device", rule)  # Escape is pressed on the keyboard.
+        self.assertEqual(rule["remap"], {"Super-Esc": expected})
 
     def test_override_is_limited_to_exact_launcher_combinations(self):
         self.assertTrue(self.maps[0].get("exact_match"))
@@ -87,9 +96,15 @@ class MouseShortcutTests(unittest.TestCase):
                 self.assertTrue(target.is_file())
                 self.assertTrue(os.access(target, os.X_OK))
 
-    def test_no_modifiers_or_other_input_options_are_remapped(self):
+    def test_mouse_meta_hook_forwards_original_press_and_release(self):
         for config in self.configs:
-            self.assertEqual(set(config), {"keymap"})
+            self.assertEqual(set(config), {"modmap", "keymap"})
+            hook, = config["modmap"]
+            self.assertEqual(hook["device"], {"only": MOUSE})
+            self.assertEqual(hook["remap"], {"KEY_LEFTMETA": {
+                "press": {"set_mode": "mouse-meta"}, "release": {"set_mode": "default"},
+                "skip_key_event": False,
+            }})
         self.assertEqual(set(self.maps[0]), {"name", "device", "exact_match", "remap"})
         self.assertEqual(set(self.maps[-1]), {"name", "exact_match", "remap"})
 

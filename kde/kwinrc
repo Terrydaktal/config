@@ -25,6 +25,7 @@ dictai-positionerEnabled=true
 dictation-paste-traceEnabled=true
 magiclampEnabled=true
 squashEnabled=false
+undo-window-resizeEnabled=true
 wobblywindowsEnabled=true
 xfceterminalscaleEnabled=false
 zoomEnabled=true

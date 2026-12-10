@@ -111,6 +111,7 @@ Toggle Night Color=none,none,Suspend/Resume Night Light
 Toggle Show Compositing=none,none,Toggle “Show Compositing” effect
 Toggle Window Raise/Lower=none,none,Toggle Window Raise/Lower
 ToggleDesktopDepthPreview=Meta+Z,Meta+Z,Toggle Desktop Depth Preview
+UndoLastWindowResize=none,none,Undo Last Window Resize
 Walk Through Windows=Alt+Tab,Alt+Tab\tMeta+Tab,Walk Through Windows
 Walk Through Windows (Reverse)=Alt+Shift+Tab,Alt+Shift+Tab\tMeta+Shift+Tab,Walk Through Windows (Reverse)
 Walk Through Windows Alternative=none,none,Walk Through Windows Alternative
