@@ -13,11 +13,16 @@ function tmux --wraps tmux --description 'Native tmux using the existing session
         command tmux $original_argv
         return $status
     end
+    set -l uid (id -u)
     set -l socket_base /tmp
+    set -l login_runtime "/run/user/$uid"
     if set -q XDG_RUNTIME_DIR; and string match -q '/*' -- "$XDG_RUNTIME_DIR"
         set socket_base "$XDG_RUNTIME_DIR"
+    else if test -d "$login_runtime"; and not test -L "$login_runtime"; and test -O "$login_runtime"
+        # A remote shell can lack XDG_RUNTIME_DIR while the desktop server is here.
+        set socket_base "$login_runtime"
     end
-    set -l socket_dir "$socket_base/tmux-simple-$(id -u)"
+    set -l socket_dir "$socket_base/tmux-simple-$uid"
     if not test -d "$socket_dir"
         command mkdir -m 700 -p -- "$socket_dir"; or return $status
     end

@@ -95,9 +95,11 @@ selection copy -> clipboard.sh -> desktop clipboard
 ```
 
 `tmux.fish` preserves the original arguments and selects
-`$XDG_RUNTIME_DIR/tmux-simple-UID/server.sock`, falling back to `/tmp` if the
-runtime directory is not absolute. It requires the socket directory to be
-owned by the user, not a symlink, and mode 0700.
+`tmux-simple-UID/server.sock` under an absolute `$XDG_RUNTIME_DIR`. If that
+variable is missing or relative, it tries the user-owned, non-symlink
+`/run/user/UID` before falling back to `/tmp`. This lets remote shells find the
+desktop server. The socket directory must be user-owned, not a symlink, and
+mode 0700.
 
 The integration avoids importing a detached client's nonexistent environment
 and does not blindly overwrite the desktop display variables with a headless
