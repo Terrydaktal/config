@@ -78,10 +78,15 @@ Shift+drag still selects in the terminal itself.
 
 ## Titles
 
-Titles include the tmux session and pane title. Codex-aware formatting uses
-the pane's actual working directory, task, activity spinner, attention state,
-and outdated-version marker when present. Formatting is evaluated inside
-tmux, without spawning an external command for every title update.
+Directory-named chat sessions such as `~/tasks/phone-management-agy` use the
+short title `tmux - agy - ~/tasks/phone-management`. It shows the pane's
+working directory rather than the encoded session name. XFCE adds its usual
+`- Terminal` suffix.
+
+Ordinary names still show the session and pane title. Codex-aware formatting
+in these sessions includes the real working directory, task, activity spinner,
+attention state and outdated-version marker when present. All title formatting
+runs inside tmux without starting an external command.
 
 ## Socket And Environment Flow
 
