@@ -11,25 +11,37 @@ function signal() {
 const original = {x: 100, y: 120, width: 300, height: 200};
 const larger = {x: 75, y: 95, width: 325, height: 225};
 function window(id) {
-    return {internalId: id, frameGeometry: {...original}, resizeable: true, maximizeMode: 0,
+    return {internalId: id, pid: 100, frameGeometry: {...original}, resizeable: true, maximizeMode: 0,
         interactiveMoveResizeStarted: signal(), interactiveMoveResizeStepped: signal(),
         interactiveMoveResizeFinished: signal()};
 }
 
 function fixture() {
     const first = window("1");
-    const ws = {windowAdded: signal(), windowRemoved: signal(), windowList: () => [first],
+    const windows = new Set([first]);
+    const ws = {windowAdded: signal(), windowRemoved: signal(), windowList: () => [...windows],
         activeWindow: first, screens: [{geometry: {x: 0, y: 0, width: 1000, height: 800}}]};
-    let undo;
+    ws.windowAdded.connect(w => windows.add(w));
+    ws.windowRemoved.connect(w => windows.delete(w));
+    const actions = {};
+    let request, result;
     vm.runInNewContext(fs.readFileSync(require.resolve("../contents/code/main.js"), "utf8"), {
         workspace: ws,
         registerShortcut(id, title, key, callback) {
-            assert.equal(id, "UndoLastWindowResize");
             assert.equal(key, "");
-            undo = callback;
+            actions[id] = callback;
+        },
+        callDBus(service, path, iface, method, ...args) {
+            assert.equal(path, "/ResizeUndo");
+            if (method === "GetResizeUndoRequest") args[0](JSON.stringify(request));
+            else result = JSON.parse(args[1]).ok;
         }
     });
-    return {ws, first, undo};
+    return {ws, first, undo: actions.UndoLastWindowResize, handoff(value) {
+        request = value;
+        actions.ApplicationLauncherResizeHistory();
+        return result;
+    }};
 }
 
 function drag(w, geometry, cancel = false) {
@@ -97,4 +109,33 @@ test("idle clicks, cancelled resizes, and moves preserve the preceding undo", ()
     first.interactiveMoveResizeFinished.emit();
     undo();
     assert.deepEqual({...first.frameGeometry}, original);
+});
+
+test("a pending resize survives handoff by exact ID without changing either frame", () => {
+    const {ws, first, undo, handoff} = fixture();
+    drag(first, larger);
+    const capture = {action: "capture", id: first.internalId, pid: first.pid};
+    const {history} = handoff(capture);
+    assert.deepEqual(history, [original]);
+    assert.deepEqual(first.frameGeometry, larger);
+    const replacement = window("2");
+    const unrelated = window("3");
+    ws.windowAdded.emit(replacement);
+    ws.windowAdded.emit(unrelated);
+    replacement.frameGeometry = larger;
+    const apply = {action: "apply", id: replacement.internalId, pid: replacement.pid,
+        source: first.internalId, history};
+    assert.equal(handoff({...apply, pid: 101}).missing, true);
+    assert.equal(handoff(apply).applied, true);
+    assert.equal(handoff(apply).applied, true);
+    assert.deepEqual(replacement.frameGeometry, larger);
+    ws.activeWindow = first;
+    undo();
+    assert.deepEqual({...first.frameGeometry}, original);
+    ws.windowRemoved.emit(first);
+    ws.activeWindow = replacement;
+    undo();
+    assert.deepEqual({...replacement.frameGeometry}, original);
+    assert.deepEqual(handoff({action: "capture", id: unrelated.internalId, pid: unrelated.pid}).history, []);
+    assert.deepEqual(handoff({action: "capture", id: replacement.internalId, pid: replacement.pid}).history, []);
 });
