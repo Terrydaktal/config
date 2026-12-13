@@ -6,6 +6,8 @@ history, and color configuration.
 ```text
 fish/
 |-- config.fish
+|-- agents.fish
+|-- test_agents.py
 |-- test_sudo.py
 |-- fish_frozen_theme.fish
 |-- ls_colours.dircolors
@@ -66,13 +68,51 @@ defined outside the interactive block.
 | `lt`, `t` | `tree`, `lt` respectively |
 | `l` | `la` |
 | `pcmanfm` | `env GDK_DPI_SCALE=1.5 pcmanfm` |
-| `codex` | `codex --dangerously-bypass-approvals-and-sandbox` |
 | `f` | `unearth --index-if-watched -CH -F --color=always --hyperlink` |
 | `ff` | `unearth --index-if-watched "*" -CHl -F --color=always --hyperlink --sort date desc --reverse` |
 
 There is no ordinary `rm` alias in this Fish file. The alias-aware `sudo` wrapper
-redirects elevated `rm` to Trash. The Codex alias explicitly bypasses approvals and
-sandboxing, overriding the safer defaults in [Codex's file](../codex/README.md).
+redirects elevated `rm` to Trash.
+
+### Chat Sessions
+
+Typing `codex`, `agy`, or `~/tasks/qwen/scripts/pi-remote-qwen-radiance` in an
+interactive Fish terminal on this host opens a session on the same tmux server
+from the desktop, Mosh, SSH, or a local console. The name is the working directory
+followed by the app, for example `~/Dev/netmgr-codex` or `~/Dev/netmgr-pi`. Plain
+`pi` does not create a tmux session.
+Path characters that would interfere with tmux targeting are percent-encoded.
+New automatic Codex sessions opt into viewer-aware quit when both forks support
+it. `/exit`, `/quit`, and a `Ctrl+C` that would quit detach only the requesting
+viewer if another viewer is attached. The last viewer can quit Codex normally.
+Interrupting work, plain Codex launches, and dropped connections are unchanged.
+During a live upgrade, if the private `tmux-codex-rollout/server.sock` under the
+login runtime directory supports viewer-aware quit, new Codex chats use it while
+the default server is still old. Existing chats stay on their original server.
+After the default server is upgraded, the rollout socket is only used to reattach
+to chats it already owns. It is not a second default for other apps.
+If that exact name already exists, the terminal attaches to the running chat
+without relaunching it or applying any new app arguments. A match on a private
+tmux recovery socket takes priority over the default socket. If multiple
+recovery sockets have the same match, the launcher lists them and lets you
+choose rather than starting another chat. Closing the XFCE tab detaches it.
+When the chat process actually exits, tmux closes its automatic session and
+returns to the original Fish prompt. Previously named sessions are not renamed.
+
+Already inside tmux, or when running a script, pipe, help command, or
+supported non-interactive mode, the app runs normally without
+creating a session. Use `command codex` or `command agy` to run
+the underlying executable directly. These bypass
+the Fish defaults too: the Codex function retains its existing approval and
+sandbox bypass, and the agy function still removes the SSH variables.
+For a direct Radiance run, use
+`env -u DESKTOP_AGENT_TMUX_FISH ~/tasks/qwen/scripts/pi-remote-qwen-radiance`.
+
+New Fish shells load this automatically. In an existing prompt, run
+`source ~/Dev/config/fish/agents.fish` to enable it there without reopening the
+terminal. From a Mosh shell, go to the project directory and run the usual app
+command, for example `codex resume --last`. A plain `tmux ls` only lists the
+default server's sessions.
 
 ## Commands And Functions
 

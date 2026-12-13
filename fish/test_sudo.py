@@ -144,8 +144,9 @@ end
     def test_self_aliases_and_command_decorator_are_not_cycles(self):
         self.assert_argv(["mkdir", "a b"], [str(self.bin / "mkdir"), "-p", "a b"])
         self.assert_argv(
-            ["codex", "hello"],
-            [str(self.bin / "codex"), "--dangerously-bypass-approvals-and-sandbox", "hello"],
+            ["ordinary", "hello"],
+            [str(self.bin / "ordinary"), "--literal-flag", "hello"],
+            extra="alias ordinary 'ordinary --literal-flag'",
         )
         self.assert_argv(
             ["which", "name"],
