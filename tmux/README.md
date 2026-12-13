@@ -63,8 +63,11 @@ If you change the desktop foreground or background, update `window-style` to mat
 - Selecting text does not copy automatically. Ctrl+C copies an existing
   selection without clearing it or jumping to live output. With no selection,
   it cancels copy mode and forwards Ctrl+C to the application.
-- Typing returns to live input with the patched backend. Wheel history moves
-  five lines per event and explicitly refreshes the client to avoid stale rows.
+- Typing returns to live input with the patched backend. Wheel history uses
+  the local XFCE terminal's **Rows per wheel notch** while smooth wheel scrolling
+  is enabled. Fractional rows accumulate separately in each direction for each
+  attached client. Other clients default to five rows per notch. Scrolling
+  explicitly refreshes the client to avoid stale rows.
   With copy-mode line numbers off, wheel browsing also refreshes a stale copy
   of the pane history before scrolling, but leaves a selection's backing grid
   intact. Scrolling a completed selection to the bottom preserves it until the
