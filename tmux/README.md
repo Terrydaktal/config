@@ -84,7 +84,8 @@ Shift+drag still selects in the terminal itself.
 Directory-named chat sessions such as `~/tasks/phone-management-agy` use the
 short title `tmux - agy - ~/tasks/phone-management`. It shows the pane's
 working directory rather than the encoded session name. XFCE adds its usual
-`- Terminal` suffix.
+`- Terminal` suffix. While Codex is working, its spinner appears next to
+the app label, for example `tmux - codex ⠙ - ~/repos/codex`.
 
 The app label follows the pane, not the session-name suffix. When an agent
 exits and Fish returns to its prompt, the same session shows
