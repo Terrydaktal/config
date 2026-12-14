@@ -89,7 +89,8 @@ working directory rather than the encoded session name. XFCE adds its usual
 The app label follows the pane, not the session-name suffix. When an agent
 exits and Fish returns to its prompt, the same session shows
 `tmux - fish - ~/tasks/phone-management`. Recognized agent markers in the
-pane title, including outdated-version strikethrough, remain authoritative
+pane title, including the outdated-version strike and the yellow restart
+marker, remain authoritative
 while a wrapper shell owns the foreground process group.
 
 Ordinary names still show the session and pane title. Codex-aware formatting
