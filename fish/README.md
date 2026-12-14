@@ -78,8 +78,8 @@ redirects elevated `rm` to Trash.
 
 Typing `codex`, `agy`, or `~/tasks/qwen/scripts/pi-remote-qwen-radiance` in an
 interactive Fish terminal on this host opens a session on the same tmux server
-from the desktop, Mosh, SSH, or a local console. The name is the working directory
-followed by the app, for example `~/Dev/netmgr-codex` or `~/Dev/netmgr-pi`. Plain
+from the desktop, Mosh, SSH, or a local console. The name is the physical working
+directory followed by the app, for example `~/Dev/netmgr-codex` or `~/Dev/netmgr-pi`. Plain
 `pi` does not create a tmux session.
 Path characters that would interfere with tmux targeting are percent-encoded.
 New automatic Codex sessions opt into viewer-aware quit when both forks support
@@ -91,8 +91,10 @@ login runtime directory supports viewer-aware quit, new Codex chats use it while
 the default server is still old. Existing chats stay on their original server.
 After the default server is upgraded, the rollout socket is only used to reattach
 to chats it already owns. It is not a second default for other apps.
-If that exact name already exists, the terminal attaches to the running chat
-without relaunching it or applying any new app arguments. A match on a private
+Symlinks and their targets share a session for the same agent. On each server,
+the physical path wins; if only an older symlink-based name exists and it still
+resolves to this directory, the launcher reuses it. Attaching does not relaunch
+the app or apply new app arguments. A match on a private
 tmux recovery socket takes priority over the default socket. If multiple
 recovery sockets have the same match, the launcher lists them and lets you
 choose rather than starting another chat. Closing the XFCE tab detaches it.

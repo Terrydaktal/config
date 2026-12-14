@@ -90,14 +90,41 @@ function __desktop_agent_private_socket --argument-names socket
     test "$mode" = 700
 end
 
-function __desktop_agent_recovery_socket --argument-names name
+function __desktop_agent_existing_name --argument-names name app
+    set -e argv[1..2]
+    set -l sessions (tmux -N $argv list-sessions -F '#{session_name}' 2>/dev/null)
+    if contains -- "$name" $sessions
+        printf '%s\n' "$name"
+        return 0
+    end
+
+    # Older sessions used the logical path. Match only automatic names for
+    # this agent, not arbitrary sessions whose pane happens to be in this cwd.
+    for candidate in $sessions
+        string match -qr -- "^(~/|/)[a-zA-Z0-9_~%/-]*-$app\$" "$candidate"; or continue
+        set -l directory (string replace -r -- "-$app\$" '' "$candidate" | string unescape --style=url)
+        if string match -q '~/*' -- "$directory"
+            set directory "$HOME/"(string sub -s 3 -- "$directory")
+        end
+        if test "$directory" -ef .
+            printf '%s\n' "$candidate"
+            return 0
+        end
+    end
+    return 1
+end
+
+function __desktop_agent_recovered_session --argument-names name app
     set -l runtime (__desktop_agent_runtime); or return 1
 
     set -l matches
+    set -l session
     for socket in "$runtime"/tmux-recovery-*/server.sock
         __desktop_agent_private_socket "$socket"; or continue
-        if command tmux -N -S "$socket" has-session -t "=$name" >/dev/null 2>&1
+        set -l existing (__desktop_agent_existing_name "$name" "$app" -S "$socket")
+        if test -n "$existing"
             set -a matches "$socket"
+            set session "$existing"
         end
     end
 
@@ -105,7 +132,7 @@ function __desktop_agent_recovery_socket --argument-names name
         case 0
             return 1
         case 1
-            printf '%s\n' "$matches[1]"
+            printf '%s\n' "$matches[1]" "$session"
         case '*'
             printf 'Multiple recovered tmux sessions named %s; choose a socket with tmux -S:\n' "$name" >&2
             printf '  %s\n' $matches >&2
@@ -113,22 +140,12 @@ function __desktop_agent_recovery_socket --argument-names name
     end
 end
 
-function __desktop_agent_codex_rollout_socket --argument-names name
+function __desktop_agent_codex_rollout_socket
     set -l runtime (__desktop_agent_runtime); or return 1
     set -l socket "$runtime/tmux-codex-rollout/server.sock"
     __desktop_agent_private_socket "$socket"; or return 1
     command tmux -N -S "$socket" list-commands pane-viewer-quit 2>/dev/null | string match -q 'pane-viewer-quit *'; or return 1
 
-    # Keep existing chats on their original server. Prefer the default for new
-    # chats again once it has been upgraded, without stranding rollout chats.
-    if tmux -N has-session -t "=$name" >/dev/null 2>&1
-        return 1
-    end
-    if not command tmux -N -S "$socket" has-session -t "=$name" >/dev/null 2>&1
-        if tmux -N list-commands pane-viewer-quit 2>/dev/null | string match -q 'pane-viewer-quit *'
-            return 1
-        end
-    end
     printf '%s\n' "$socket"
 end
 
@@ -145,22 +162,33 @@ function __desktop_agent_run --argument-names app executable
         return $status
     end
 
-    set -l project "$PWD"
+    # Resolve the directory before naming the session, regardless of how Fish entered it.
+    set -l project (path resolve -Z -- . | string split0)
+    if test -z "$project"
+        printf 'Cannot resolve the current directory for %s.\n' "$app" >&2
+        return 1
+    end
     if test -n "$HOME"
-        set project (string replace -r -- '^'(string escape --style=regex -- "$HOME")'(?=/|$)' '~' "$PWD" | string collect)
+        set project (string replace -r -- '^'(string escape --style=regex -- "$HOME")'(?=/|$)' '~' "$project" | string collect)
     end
     # Keep slashes and the leading tilde, but encode tmux's format and target separators.
     set -l name (string escape --style=url -- "$project-$app" | string replace -a -- '.' '%2E')
 
     # Restored desktop windows can live on a separate server, even when a
     # duplicate exists on the default socket. Attach without relaunching the app.
-    set -l recovery (__desktop_agent_recovery_socket "$name")
+    set -l recovery (__desktop_agent_recovered_session "$name" "$app")
     switch $status
         case 0
-            command tmux -S "$recovery" attach-session -t "=$name"
+            command tmux -N -S "$recovery[1]" attach-session -t "=$recovery[2]"
             return $status
         case 2
             return 2
+    end
+
+    set -l existing (__desktop_agent_existing_name "$name" "$app")
+    if test -n "$existing"
+        tmux -N attach-session -t "=$existing"
+        return $status
     end
 
     # Tmux parses argv ending in a bare semicolon as a command separator.
@@ -178,10 +206,18 @@ function __desktop_agent_run --argument-names app executable
         end
     end
     if test "$app" = codex
-        set -l rollout (__desktop_agent_codex_rollout_socket "$name")
+        set -l rollout (__desktop_agent_codex_rollout_socket)
         if test -n "$rollout"
-            command tmux -N -S "$rollout" new-session -A -s "$name" $literal
-            return $status
+            set existing (__desktop_agent_existing_name "$name" "$app" -S "$rollout")
+            if test -n "$existing"
+                command tmux -N -S "$rollout" attach-session -t "=$existing"
+                return $status
+            end
+            # New projects only need the rollout server until the default is upgraded.
+            if not tmux -N list-commands pane-viewer-quit 2>/dev/null | string match -q 'pane-viewer-quit *'
+                command tmux -N -S "$rollout" new-session -A -s "$name" $literal
+                return $status
+            end
         end
     end
     tmux new-session -A -s "$name" $literal

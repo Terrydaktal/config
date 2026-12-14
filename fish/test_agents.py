@@ -18,6 +18,9 @@ TMUX = shutil.which("tmux")
 START = """
 source $argv[1]
 source $argv[2]
+if set -q TEST_PROJECT
+    cd -- "$TEST_PROJECT"; or exit 1
+end
 $argv[3..]
 set -l result $status
 printf '%s\n' $fish_pid > outside-tmux
@@ -124,6 +127,43 @@ class DesktopAgent(unittest.TestCase):
         self.wait(lambda: name not in self.sessions())
         marker = self.project / "outside-tmux"
         self.wait(lambda: marker.exists() and marker.read_text().strip() in {str(first), str(second)})
+
+    def test_symlink_and_physical_path_share_one_session_per_agent(self):
+        alias = self.root / "shortcut"
+        alias.symlink_to(self.project, target_is_directory=True)
+        agents = [("codex", "codex"), ("agy", "agy"), ("pi", "__desktop_agent_run", "pi", self.radiance)]
+        for index, (app, *command) in enumerate(agents, start=1):
+            with self.subTest(app=app):
+                name = f"~/Dev/netmgr-{app}"
+                self.spawn(*command, TEST_PROJECT=str(alias))
+                self.wait(lambda: len(self.invocations()) >= index)
+                self.assertIn(name, self.sessions())
+                self.spawn(*command, MOSH_VIEWPORT_RECALL="1", DISPLAY="")
+                self.wait(lambda: len(self.tmux("list-clients", "-t", f"={name}:", "-F", "#{client_pid}").splitlines()) == 2)
+                self.assertEqual(len(self.invocations()), index)
+        self.assertEqual(len(self.sessions()), 4)
+
+    def test_old_symlink_name_is_reused_but_physical_name_wins(self):
+        alias = self.root / "old.name"
+        alias.symlink_to(self.project, target_is_directory=True)
+        old, canonical = "~/old%2Ename-codex", "~/Dev/netmgr-codex"
+        self.tmux("new-session", "-ds", old, "/bin/sleep", "45")
+        self.spawn("codex", "resume", "--last")
+        self.wait(lambda: self.tmux("list-clients", "-F", "#{session_name}"))
+        self.assertEqual(self.tmux("list-clients", "-F", "#{session_name}"), old)
+        self.tmux("new-session", "-ds", canonical, "/bin/sleep", "45")
+        self.spawn("codex", TEST_PROJECT=str(alias))
+        self.wait(lambda: len(self.tmux("list-clients", "-F", "#{session_name}").splitlines()) == 2)
+        self.assertCountEqual(self.tmux("list-clients", "-F", "#{session_name}").splitlines(), [old, canonical])
+        self.assertEqual(self.invocations(), [])
+
+    def test_recovered_symlink_session_is_reused_from_physical_path(self):
+        (self.root / "shortcut").symlink_to(self.project, target_is_directory=True)
+        socket = self.recovery("123-1", "~/shortcut-agy")
+        self.spawn("agy", "-c")
+        self.wait(lambda: self.tmux("list-clients", "-F", "#{client_pid}", socket=socket))
+        self.assertEqual(self.sessions(), ["unrelated"])
+        self.assertEqual(self.invocations(), [])
 
     def test_same_basename_in_another_directory_is_not_the_same_session(self):
         self.spawn("agy", "-c")
