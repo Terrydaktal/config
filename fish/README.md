@@ -82,10 +82,13 @@ from the desktop, Mosh, SSH, or a local console. The name is the physical workin
 directory followed by the app, for example `~/Dev/netmgr-codex` or `~/Dev/netmgr-pi`. Plain
 `pi` does not create a tmux session.
 Path characters that would interfere with tmux targeting are percent-encoded.
-New automatic Codex sessions opt into viewer-aware quit when both forks support
-it. `/exit`, `/quit`, and a `Ctrl+C` that would quit detach only the requesting
-viewer if another viewer is attached. The last viewer can quit Codex normally.
-Interrupting work, plain Codex launches, and dropped connections are unchanged.
+In XFCE Terminal, Ctrl+C in Codex only copies a selection. Ctrl+Shift+C
+keeps Codex's editing and interrupt actions but detaches instead of quitting.
+Use Ctrl+C for those actions from Mosh. In agy, Ctrl+C detaches immediately.
+Launch the same agent in the same directory to reattach. Ctrl+Alt+C passes
+Ctrl+C through to the agent. See [tmux shortcuts](../tmux/README.md).
+Automatic Codex sessions also opt into viewer-aware quit when both forks
+support it: `/exit` and `/quit` detach a shared viewer and quit for the last one.
 During a live upgrade, if the private `tmux-codex-rollout/server.sock` under the
 login runtime directory supports viewer-aware quit, new Codex chats use it while
 the default server is still old. Existing chats stay on their original server.

@@ -60,9 +60,23 @@ If you change the desktop foreground or background, update `window-style` to mat
 - Ordinary clicks reach mouse-aware applications. Drag, double-click, and
   triple-click select tmux history when the application does not own the mouse.
 - Ctrl+drag selects a rectangle; mouse-aware applications keep their gestures.
-- Selecting text does not copy automatically. Ctrl+C copies an existing
-  selection without clearing it or jumping to live output. With no selection,
-  it cancels copy mode and forwards Ctrl+C to the application.
+- Ctrl+C copies a tmux selection without clearing it. In XFCE Terminal,
+  Ctrl+C in Codex only copies: it leaves the draft and running work alone
+  when nothing is selected. Use Ctrl+Shift+C to clear a draft, interrupt
+  work or detach at an idle prompt. From Mosh, use Ctrl+C for those actions.
+  A quit through this shortcut detaches only the requesting viewer, even
+  the last one. Older Codex sessions without viewer support detach immediately
+  on that shortcut.
+- In Pi, Ctrl+C does nothing during live input, even on repeated presses.
+  In agy Ctrl+C detaches immediately.
+- In XFCE Terminal, Ctrl+Shift+C clears a Pi draft. If the editor is already
+  empty, it detaches only the requesting viewer. Older Pi sessions without
+  viewer support receive their native clear shortcut until restarted.
+  In agy the shifted key does nothing. Other terminals must send a
+  distinct shifted key for tmux to tell the two shortcuts apart.
+- Ctrl+Alt+C sends Ctrl+C to the agent from live input. Typed `/exit` still
+  reaches the application; it can close agy or Pi for everyone. In automatic
+  Codex sessions, `/exit` detaches a shared viewer and quits for the last one.
 - Typing returns to live input with the patched backend. Wheel history uses
   the local XFCE terminal's **Rows per wheel notch** while smooth wheel scrolling
   is enabled. Fractional rows accumulate separately in each direction for each
