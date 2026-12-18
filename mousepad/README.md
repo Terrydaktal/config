@@ -30,7 +30,7 @@ export.
 ## Launching And File Types
 
 [`../applications/org.xfce.mousepad.desktop`](../applications/org.xfce.mousepad.desktop)
-launches Mousepad with `GDK_BACKEND=x11`, using XWayland on a Wayland desktop.
+launches Mousepad and its preferences on native Wayland with `GDK_BACKEND=wayland`.
 Bootstrap links it at `~/.local/share/applications/org.xfce.mousepad.desktop`.
 
 [`../kde/mimeapps.list`](../kde/mimeapps.list) makes Mousepad the default for

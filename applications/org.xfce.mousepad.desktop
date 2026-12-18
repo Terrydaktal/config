@@ -161,7 +161,7 @@ GenericName[vi]=Trình soạn thảo văn bản
 GenericName[zh_CN]=文本编辑器
 GenericName[zh_TW]=文字編輯器
 GenericName=Text Editor
-Exec=env GDK_BACKEND=x11 mousepad %U
+Exec=env GDK_BACKEND=wayland mousepad %U
 Icon=org.xfce.mousepad
 Terminal=false
 StartupNotify=true
@@ -252,4 +252,4 @@ Name[vi]=Tuỳ chỉnh Mousepad
 Name[zh_CN]=Mousepad 首选项
 Name[zh_TW]=Mousepad 偏好設定
 Name=Mousepad Preferences
-Exec=env GDK_BACKEND=x11 mousepad --preferences
+Exec=env GDK_BACKEND=wayland mousepad --preferences

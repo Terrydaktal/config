@@ -16,7 +16,7 @@ applications/
 | `net.local.copyq.desktop` | Runs `CopyQ/copyq-toggle-window` | Hidden KGlobalAccel launcher for the CopyQ window toggle. |
 | `net.local.dictation-rambler.desktop` | Runs `~/Dev/dictation/rambler/toggle.sh` | Numpad minus toggles Rambler. |
 | `net.local.dictation-whisper.desktop` | Runs `~/Dev/dictation/whisper/toggle.sh` | Numpad plus toggles Whisper. |
-| `org.xfce.mousepad.desktop` | Opens supplied URLs/files with `env GDK_BACKEND=x11 mousepad %U` | User override for Mousepad, including its preferences action and MIME declarations. |
+| `org.xfce.mousepad.desktop` | Opens supplied URLs/files with `env GDK_BACKEND=wayland mousepad %U` | User override for Mousepad, including its preferences action and MIME declarations. |
 
 ## Installation And Associations
 
