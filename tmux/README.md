@@ -67,13 +67,12 @@ If you change the desktop foreground or background, update `window-style` to mat
   A quit through this shortcut detaches only the requesting viewer, even
   the last one. Older Codex sessions without viewer support detach immediately
   on that shortcut.
-- In Pi, Ctrl+C does nothing during live input, even on repeated presses.
-  In agy Ctrl+C detaches immediately.
-- In XFCE Terminal, Ctrl+Shift+C clears a Pi draft. If the editor is already
-  empty, it detaches only the requesting viewer. Older Pi sessions without
-  viewer support receive their native clear shortcut until restarted.
-  In agy the shifted key does nothing. Other terminals must send a
-  distinct shifted key for tmux to tell the two shortcuts apart.
+- In Pi use Ctrl+Shift+C in XFCE Terminal or Ctrl+C over Mosh. The shortcut
+  interrupts a running turn, clears an idle draft, or detaches that viewer
+  at an empty idle prompt. Desktop Ctrl+C and a distinct shifted shortcut
+  over Mosh do nothing during live Pi input. Without viewer support, the
+  mobile shortcut detaches directly and the desktop shortcut uses native clear.
+- In agy Ctrl+C detaches immediately and Ctrl+Shift+C does nothing.
 - Ctrl+Alt+C sends Ctrl+C to the agent from live input. Typed `/exit` still
   reaches the application; it can close agy or Pi for everyone. In automatic
   Codex sessions, `/exit` detaches a shared viewer and quits for the last one.
