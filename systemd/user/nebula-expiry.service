@@ -1,0 +1,12 @@
+[Unit]
+Description=Check Nebula certificate expiry and notify the desktop user
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/nebula-check-expiry --notify
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+InaccessiblePaths=-%h/.config/nebula-mesh/authority/ca.key

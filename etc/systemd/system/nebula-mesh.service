@@ -1,0 +1,20 @@
+[Unit]
+Description=Nebula personal mesh
+After=network-online.target
+Wants=network-online.target
+[Service]
+ExecStartPre=/usr/local/lib/nebula-mesh/nebula -test -config /etc/nebula/config.yml
+ExecStart=/usr/local/lib/nebula-mesh/nebula -config /etc/nebula/config.yml
+Restart=on-failure
+RestartSec=5
+ProtectSystem=strict
+RuntimeDirectory=nebula
+RuntimeDirectoryMode=0700
+ProtectHome=true
+PrivateTmp=true
+NoNewPrivileges=true
+CapabilityBoundingSet=CAP_NET_ADMIN
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+UMask=0077
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,11 @@
+[Unit]
+Description=Nebula lighthouse and relay
+After=network.target
+[Service]
+ExecStart=%h/.local/share/nebula/v1.12.0/nebula -config %h/.config/nebula/config.yml
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+UMask=0077
+[Install]
+WantedBy=default.target

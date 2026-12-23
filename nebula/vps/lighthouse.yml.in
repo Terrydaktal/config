@@ -1,0 +1,24 @@
+pki:
+  ca: ${VPS_HOME}/.config/nebula/ca.crt
+  cert: ${VPS_HOME}/.config/nebula/${NODE}.crt
+  key: ${VPS_HOME}/.config/nebula/${NODE}.key
+lighthouse:
+  am_lighthouse: true
+listen:
+  host: 0.0.0.0
+  port: 4242
+relay:
+  am_relay: true
+  use_relays: false
+tun:
+  disabled: true
+firewall:
+  outbound: []
+  inbound:
+    - {port: any, proto: icmp, group: admin}
+logging:
+  level: info
+
+local_api:
+  control:
+    socket: ${VPS_HOME}/.config/nebula/control.sock

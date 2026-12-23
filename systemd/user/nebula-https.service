@@ -1,0 +1,13 @@
+[Unit]
+Description=Private HTTPS for the local application over Nebula
+StartLimitIntervalSec=0
+[Service]
+Environment=XDG_DATA_HOME=%h/.local/share/nebula-mesh/https
+Environment=XDG_CONFIG_HOME=%h/.config/nebula-mesh/https
+ExecStart=%h/.local/share/nebula-mesh/releases/caddy run --config %h/.config/nebula-mesh/https/Caddyfile --adapter caddyfile
+Restart=on-failure
+RestartSec=10s
+NoNewPrivileges=true
+UMask=0077
+[Install]
+WantedBy=default.target

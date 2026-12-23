@@ -1,0 +1,10 @@
+[Unit]
+Description=Check Nebula certificates every morning
+
+[Timer]
+OnCalendar=*-*-* 09:00:00
+Persistent=true
+RandomizedDelaySec=5m
+
+[Install]
+WantedBy=timers.target

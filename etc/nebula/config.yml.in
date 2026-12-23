@@ -1,0 +1,43 @@
+pki:
+  ca: /etc/nebula/ca.crt
+  cert: /etc/nebula/${DESKTOP}.crt
+  key: /etc/nebula/${DESKTOP}.key
+static_host_map:
+  "${LONDON_IP}": ["${LONDON_ADDR}:4242"]
+  "${DALLAS_IP}": ["${DALLAS_ADDR}:4242"]
+lighthouse:
+  hosts: ["${LONDON_IP}", "${DALLAS_IP}"]
+  interval: 60
+  local_allow_list:
+    interfaces:
+      "${ETH}": true
+      "${WIFI}": true
+  remote_allow_list:
+    "100.64.0.0/10": false
+preferred_ranges: ["${LAN1}", "${LAN2}"]
+listen:
+  host: 0.0.0.0
+  port: 4242
+punchy:
+  punch: true
+  respond: true
+relay:
+  relays: ["${LONDON_IP}", "${DALLAS_IP}"]
+  use_relays: true
+tun:
+  dev: nebula0
+firewall:
+  outbound:
+    - {port: any, proto: any, host: any}
+  inbound:
+    - {port: any, proto: icmp, host: ${PHONE}}
+    - {port: any, proto: tcp, host: ${PHONE}}
+    - {port: any, proto: udp, host: ${PHONE}}
+logging:
+  level: info
+# Probe preferred LAN routes more often when roaming off a relay.
+counters:
+  try_promote: 64
+  requery_every_packets: 53
+timers:
+  requery_wait_duration: 30s

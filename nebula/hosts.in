@@ -1,0 +1,4 @@
+${DALLAS_IP} ${DALLAS}.mesh
+${DESKTOP_IP} ${DESKTOP}.mesh
+${PHONE_IP} ${PHONE}.mesh
+${LONDON_IP} ${LONDON}.mesh

@@ -1,0 +1,16 @@
+{
+	admin off
+	skip_install_trust
+	auto_https disable_redirects
+	servers {
+		protocols h1 h2
+	}
+}
+
+https://${DESKTOP_IP}:8443, https://${DESKTOP}.mesh:8443 {
+	bind ${DESKTOP_IP}
+	tls internal
+	reverse_proxy 127.0.0.1:5174 {
+		header_up -Tailscale-*
+	}
+}

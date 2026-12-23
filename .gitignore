@@ -2,3 +2,24 @@ __pycache__/
 *.pyc
 .app-version/
 *.program-metadata.json
+
+# Private Nebula inputs, rendered configs, credentials and release artifacts
+/nebula/private/
+/nebula/network.json
+/nebula/network.env
+/nebula/blocklist.json
+/nebula/**/.env*
+/nebula/**/*.yml
+/nebula/**/*.yaml
+/nebula/**/Caddyfile
+/nebula/**/hosts
+/nebula/**/*.tar*
+/nebula/**/*.key*
+/nebula/**/*.crt*
+/nebula/**/*.pem*
+/nebula/**/*.p12
+/nebula/**/*.pub
+/nebula/**/autosave.json
+/nebula/**/.*.before-*
+/etc/nebula/*
+!/etc/nebula/*.in

@@ -1,0 +1,21 @@
+{
+  "DESKTOP": "workstation",
+  "PHONE": "mobile",
+  "LONDON": "relay-one",
+  "DALLAS": "relay-two",
+  "DESKTOP_IP": "10.42.0.2",
+  "PHONE_IP": "10.42.0.3",
+  "LONDON_IP": "10.42.0.1",
+  "DALLAS_IP": "10.42.0.4",
+  "LONDON_ADDR": "192.0.2.1",
+  "DALLAS_ADDR": "198.51.100.1",
+  "DESKTOP_LAN": "192.168.10.10",
+  "LAN1": "192.168.10.0/24",
+  "LAN2": "192.168.20.0/24",
+  "ETH": "eth0",
+  "WIFI": "wlan0",
+  "VPS_HOME": "/home/operator",
+  "PEERS": [
+    "laptop"
+  ]
+}
