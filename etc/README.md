@@ -4,6 +4,8 @@ System configuration whose paths mirror `/etc`, plus the monitor-change
 helper installed in `/usr/local/bin`. Files here have different provisioning
 rules; this directory is not restored wholesale by bootstrap.
 
+The [optional Nebula installer](../nebula/README.md) renders `nebula/config.yml.in` to a root-owned configuration and installs `systemd/system/nebula-mesh.service`. Device credentials stay on their hosts.
+
 ```text
 etc/
 |-- NetworkManager/conf.d/              Connectivity and Wi-Fi backend/power

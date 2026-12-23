@@ -69,8 +69,10 @@ config/
 │   ├── mkinitcpio.conf.d/20-wireless-regdb.conf
 │   ├── modprobe.d/cfg80211-regdom.conf
 │   ├── modules-load.d/uinput.conf
+│   ├── nebula/config.yml.in                    # Opt-in desktop mesh template
 │   ├── pacman.conf                             # Snapshot; bootstrap leaves package-manager settings alone
 │   ├── ssh/                                    # Hardened key-only sshd drop-in (99-security.conf)
+│   ├── systemd/system/nebula-mesh.service
 │   ├── systemd/system/nvidia-power-limit.service
 │   ├── udev/                                   # Monitor hotplug helper & HDD/RAPL/xremap/KWin udev rules
 │   └── ufw/                                    # Snapshotted UFW config and IPv4/IPv6 user rules
@@ -118,6 +120,7 @@ config/
 ├── nano/                                       # Keybinding overrides (~/.nanorc)
 │   ├── README.md
 │   └── .nanorc
+├── nebula/                                     # Mesh templates, deployment and certificate checks
 ├── packages/                                   # Local Arch/CachyOS PKGBUILD definitions
 │   ├── README.md
 │   └── asrock-nct6683-dkms-git/                # DKMS recipe, B650I PWM retry patch, hook & verifier
@@ -139,6 +142,9 @@ config/
 │       ├── kde-refresh-powerdevil-after-lock
 │       ├── kde-refresh-powerdevil-after-lock.service
 │       ├── krfb-tunnel.service
+│       ├── nebula-https.service
+│       ├── nebula-expiry.service
+│       ├── nebula-expiry.timer
 │       ├── wayland-scroll-daemon.service
 │       └── xremap-meta-keyboard.service
 ├── tmux/                                       # Prefix-free config for patched native tmux + Fish wrapper
@@ -192,10 +198,11 @@ config/
 | `legacy/` | Inactive archived `tmux` and X11 `xbindkeys` configurations | No | [legacy/README.md](legacy/README.md) |
 | `mousepad/` | Exported Mousepad dconf preferences | Imported via `dconf load` | [mousepad/README.md](mousepad/README.md) |
 | `nano/` | `~/.nanorc` key overrides (`Ctrl+S/O/Z/U/W/H`) | Manual | [nano/README.md](nano/README.md) |
+| `nebula/` | Desktop, Android and relay templates, certificate expiry and revocation | Opt in with `--nebula-only` or `--with-nebula` | [nebula/README.md](nebula/README.md) |
 | `packages/` | Local ASRock fan driver, B650I PWM write verification patch, and DKMS verifier | Builds if missing or activation files are incomplete. Verifies on every bootstrap run. | [packages/README.md](packages/README.md) |
 | `pcmanfm/` | PCManFM and LibFM preferences | Symlinked | [pcmanfm/README.md](pcmanfm/README.md) |
 | `ssh/` | Client `config`, `authorized_keys`, and `known_hosts-managed` | Links the first two. SSH reads the managed host-key file in place. | [ssh/README.md](ssh/README.md) |
-| `systemd/` | Six user-session units and the PowerDevil recovery helper | Links all six and enables available session services. The CopyQ show unit starts on demand. | [systemd/README.md](systemd/README.md) |
+| `systemd/` | User-session units, PowerDevil helper and optional mesh services | Links the six standard units. The Nebula installer handles the optional units. | [systemd/README.md](systemd/README.md) |
 | `tmux/` | Prefix-free patched `tmux.conf`, integration hooks, `tmux.fish` wrapper & `link.sh` | Invokes `tmux/link.sh` | [tmux/README.md](tmux/README.md) |
 | `wayland/` | Unified evdev mouse/scroll daemon & KWin minimize/restore/close scripts | Service unit linked & enabled | [wayland/README.md](wayland/README.md) |
 | `xfce4-terminal/` | `accels.scm`, `terminalrc`, and Xfconf XML for patched Xfce Terminal | Manual | [xfce4-terminal/README.md](xfce4-terminal/README.md) |
@@ -269,6 +276,10 @@ Restores user dotfiles, links systemd user services, and snapshots selected `/et
 ---
 
 ### Browsers (`chrome/` & `firefox/`)
+
+#### `nebula/`
+
+Run `./bootstrap.sh --nebula-only` to apply just the desktop mesh setup, or add `--with-nebula` to include it after the full workstation bootstrap. Restore the private inventory and existing device credentials first. See the [recovery and deployment guide](nebula/README.md) for certificate checks, relay deployment, mobile profiles and revocation.
 
 #### `chrome/`
 - **`google-chrome-fast`**: Wrapper for `/usr/bin/google-chrome-stable` supporting `--version`/`-V` (when stamped). With no arguments, opens `--new-window https://www.google.com/`; explicit arguments pass straight through.

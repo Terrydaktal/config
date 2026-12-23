@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
-set -euo pipefail
-
 # Quoted ~/ paths are intentional inputs to migrate_and_link(), which expands
 # them only after accepting the complete path as one argument.
 # shellcheck disable=SC2088
+
+set -euo pipefail
 
 # Bootstrap script to set up symlinks and enable/start systemd services
 
 REPO_DIR="$HOME/Dev/config"
 ssh_machine_role=managed-target
+nebula_mode=off
 
 usage() {
 	cat <<'EOF'
@@ -16,7 +17,8 @@ NAME
     bootstrap.sh - restore the tracked CachyOS workstation configuration
 
 SYNOPSIS
-    bootstrap.sh [--role managed-target|peer-workstation]
+    bootstrap.sh [--role managed-target|peer-workstation] [--with-nebula]
+    bootstrap.sh --nebula-only
     bootstrap.sh --help
 
 DESCRIPTION
@@ -29,6 +31,10 @@ OPTIONS
     --role ROLE
         managed-target is the default and creates no outgoing private key.
         peer-workstation generates ~/.ssh/id_ed25519 when no client key exists.
+    --with-nebula
+        Restore Nebula after the workstation. Requires existing credentials.
+    --nebula-only
+        Restore just the desktop mesh and expiry timer, skipping all other stages.
     -h, --help
         Display this help text.
 
@@ -42,6 +48,7 @@ EXAMPLES
     ./bootstrap.sh
     ./bootstrap.sh --role managed-target
     ./bootstrap.sh --role peer-workstation
+    ./bootstrap.sh --nebula-only
 
 FILES
     ~/Dev/config/ssh/authorized_keys
@@ -76,6 +83,11 @@ fail() {
 
 while (($#)); do
 	case $1 in
+	--with-nebula | --nebula-only)
+		[[ $nebula_mode == off ]] || fail 'choose one Nebula mode'
+		nebula_mode=$1
+		shift
+		;;
 	--role)
 		(($# >= 2)) || fail '--role requires managed-target or peer-workstation'
 		ssh_machine_role=$2
@@ -93,7 +105,10 @@ case $ssh_machine_role in
 managed-target | peer-workstation) ;;
 *) fail "invalid role: $ssh_machine_role" ;;
 esac
-readonly ssh_machine_role
+readonly ssh_machine_role nebula_mode
+if [[ $nebula_mode == --nebula-only ]]; then
+	exec "$REPO_DIR/nebula/scripts/mesh.py" install --apply
+fi
 
 migrate_and_link() {
 	local src="$1"
@@ -338,6 +353,8 @@ configure_system() {
 	done
 
 	bootstrap_user="$(id -un)"
+	# Variables in the quoted program expand in the administrative shell.
+	# shellcheck disable=SC2016
 	pkexec bash -c '
 set -euo pipefail
 
@@ -728,5 +745,8 @@ echo -e "\n=== 6. Enabling systemd system services ==="
 echo "Administrator authentication will restore system configuration, verify fan-control DKMS, rebuild initramfs images, and enable available system services."
 configure_system
 echo "✔ System configuration restored and verified"
+if [[ $nebula_mode == --with-nebula ]]; then
+	"$REPO_DIR/nebula/scripts/mesh.py" install --apply
+fi
 
 echo -e "\n★ Bootstrap complete (SSH role: $ssh_machine_role)! Please verify with 'git status' in ~/Dev/config."
