@@ -20,8 +20,8 @@ fish/
 
 `config.fish` belongs at `~/.config/fish/config.fish` and
 `ls_colours.dircolors` at `~/.config/fish/ls_colours.dircolors`, normally as
-links to this repository. `bootstrap.sh` does not currently create these
-links. The color-file path is hard-coded, even when Fish reads `config.fish`
+links to this repository. `bootstrap.sh` creates these links and links the
+frozen theme and Hack Tight font. The color-file path is hard-coded, even when Fish reads `config.fish`
 from another directory. The theme file is Fish's generated frozen theme; the
 bundled font is used by [Xfce Terminal](../xfce4-terminal/README.md), not
 installed by sourcing the shell configuration.

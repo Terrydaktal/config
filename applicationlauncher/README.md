@@ -31,9 +31,8 @@ These pins are distinct from Plasma's taskbar launcher list.
 ## Installation And Shortcut Flow
 
 `bootstrap.sh` links each file to the same name under
-`~/.config/applicationlauncher/`. Its migration helper can import differing
-existing active files into the repository before linking; review local state
-before using the full bootstrap as a restore operation.
+`~/.config/applicationlauncher/` after backing up regular files. To keep
+local settings instead, preview `--capture --dry-run` before restoring.
 
 ```text
 physical keyboard Meta+Grave / Ctrl+Grave / Ctrl+Meta+Grave

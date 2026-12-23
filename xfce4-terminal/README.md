@@ -20,9 +20,9 @@ xfce4-terminal/
 | `terminalrc` | `~/.config/xfce4/terminal/terminalrc` |
 | `xfce4-terminal.xml` | `~/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-terminal.xml` |
 
-These files need their own links or installation; `../bootstrap.sh` does not
-currently link them. Xfconf owns the live XML state, so do not replace its file
-while the channel is being written. A single live preference can instead be
+`bootstrap.sh` links the first two files. It installs the XML as a regular
+file only while `xfconfd` is stopped. Rerun with Xfconf stopped if skipped.
+A single live preference can instead be
 set through Xfconf, for example:
 
 ```sh

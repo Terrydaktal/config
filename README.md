@@ -181,31 +181,31 @@ config/
 | `bootstrap.sh` | End-to-end user & system provisioning script | Entry point | — |
 | `APP-VERSION`, `build-support/` | Deterministic `0.<gen>.<commits>-<build>` version stamping for standalone scripts | Manual | [build-support/README.md](build-support/README.md) |
 | `applicationlauncher/` | UI settings, pins, and window size for external `applicationlauncher` | Symlinked | [applicationlauncher/README.md](applicationlauncher/README.md) |
-| `applications/` | `.desktop` entries for CopyQ toggle, Rambler/Whisper dictation, and Mousepad X11 override | Mousepad only | [applications/README.md](applications/README.md) |
+| `applications/` | `.desktop` entries for CopyQ toggle, Rambler/Whisper dictation, and Mousepad Wayland override | Mousepad and CopyQ | [applications/README.md](applications/README.md) |
 | `autostart/` | CopyQ login autostart and KDE D-Bus/systemd session env import | Symlinked | [autostart/README.md](autostart/README.md) |
-| `bash/` | Interactive `.bashrc` with trash alias, history, and PATH setup | Manual | [bash/README.md](bash/README.md) |
+| `bash/` | Interactive `.bashrc` with trash alias, history, and PATH setup | Symlinked | [bash/README.md](bash/README.md) |
 | `chrome/` | Chrome Wayland/XWayland flags, fast launcher, and Meta+5 window cycler | Flags & `google-chrome-fast` symlinked | [chrome/README.md](chrome/README.md) |
 | `codex/` | Codex CLI `config.toml` preferences (no credentials/history) | Symlinked (`0600`) | [codex/README.md](codex/README.md) |
-| `CopyQ/` | CopyQ preferences, Wayland clipboard persistence/paste script, KWin toggle helpers & tests | Loader unit & autostart only; prefs/script manual | [CopyQ/README.md](CopyQ/README.md) |
+| `CopyQ/` | CopyQ preferences, Wayland clipboard persistence/paste script, KWin toggle helpers & tests | Preferences, paste helper, launcher, units and autostart linked | [CopyQ/README.md](CopyQ/README.md) |
 | `environment.d/` | `LIBVA_DRIVER_NAME=nvidia` user session environment file | Symlinked | [environment.d/README.md](environment.d/README.md) |
-| `etc/` | System configs (`/etc/*`) and `/usr/local/bin/kwin-monitor-change-reinit` | Mixed: SSH & regdom installed; others snapshot-only or manual | [etc/README.md](etc/README.md) |
+| `etc/` | System configs (`/etc/*`) and `/usr/local/bin/kwin-monitor-change-reinit` | Selected files installed; network and UFW opt in | [etc/README.md](etc/README.md) |
 | `firefox/` | `user.js`, shared AutoConfig (`british-dictionary`, `reverse-autoscroll`), fast new-window helper & tests | Profile `user.js`, dictionary dir & AutoConfig installed | [firefox/README.md](firefox/README.md) |
-| `fish/` | Primary Fish shell config, alias-aware `sudo`, Ctrl+Up `friz`/`unearth` picker, colors, theme & `HackTight` font | Manual | [fish/README.md](fish/README.md) |
+| `fish/` | Primary Fish shell config, alias-aware `sudo`, Ctrl+Up `friz`/`unearth` picker, colors, theme & `HackTight` font | Config, theme, colours and font linked | [fish/README.md](fish/README.md) |
 | `git/` | Global `~/.gitconfig` (default `main`, `gh auth git-credential`) | Symlinked | [git/README.md](git/README.md) |
-| `kde/` | 13 KDE Plasma 6 / KWin config files, native Desktop Depth Preview effect, and CopyQ KWin script | Links the preferences. The CopyQ loader reads the tracked script directly. Build the native effect separately. | [kde/README.md](kde/README.md) |
+| `kde/` | 13 KDE Plasma 6 / KWin config files, native Desktop Depth Preview effect, and CopyQ KWin script | Links the preferences. The CopyQ loader reads the tracked script directly. Use `--with-depth-preview` for the native effect. | [kde/README.md](kde/README.md) |
 | `keyd/` | Empty archive stub noting migration to `xremap` + `wayland` | No | [keyd/README.md](keyd/README.md) |
 | `kwin/` | Shared Plasma taskbar slot launcher (`launch-taskbar-app.sh`) | Invoked directly by `xremap` | [kwin/README.md](kwin/README.md) |
 | `legacy/` | Inactive archived `tmux` and X11 `xbindkeys` configurations | No | [legacy/README.md](legacy/README.md) |
 | `mousepad/` | Exported Mousepad dconf preferences | Imported via `dconf load` | [mousepad/README.md](mousepad/README.md) |
-| `nano/` | `~/.nanorc` key overrides (`Ctrl+S/O/Z/U/W/H`) | Manual | [nano/README.md](nano/README.md) |
+| `nano/` | `~/.nanorc` key overrides (`Ctrl+S/O/Z/U/W/H`) | Symlinked | [nano/README.md](nano/README.md) |
 | `nebula/` | Desktop, Android and relay templates, certificate expiry and revocation | Opt in with `--nebula-only` or `--with-nebula` | [nebula/README.md](nebula/README.md) |
 | `packages/` | Local ASRock fan driver, B650I PWM write verification patch, and DKMS verifier | Builds if missing or activation files are incomplete. Verifies on every bootstrap run. | [packages/README.md](packages/README.md) |
 | `pcmanfm/` | PCManFM and LibFM preferences | Symlinked | [pcmanfm/README.md](pcmanfm/README.md) |
 | `ssh/` | Client `config`, `authorized_keys`, and `known_hosts-managed` | Links the first two. SSH reads the managed host-key file in place. | [ssh/README.md](ssh/README.md) |
 | `systemd/` | User-session units, PowerDevil helper and optional mesh services | Links the six standard units. The Nebula installer handles the optional units. | [systemd/README.md](systemd/README.md) |
-| `tmux/` | Prefix-free patched `tmux.conf`, integration hooks, `tmux.fish` wrapper & `link.sh` | Invokes `tmux/link.sh` | [tmux/README.md](tmux/README.md) |
+| `tmux/` | Prefix-free patched `tmux.conf`, integration hooks, `tmux.fish` wrapper & `link.sh` | Links configs and available external helpers | [tmux/README.md](tmux/README.md) |
 | `wayland/` | Unified evdev mouse/scroll daemon & KWin minimize/restore/close scripts | Service unit linked & enabled | [wayland/README.md](wayland/README.md) |
-| `xfce4-terminal/` | `accels.scm`, `terminalrc`, and Xfconf XML for patched Xfce Terminal | Manual | [xfce4-terminal/README.md](xfce4-terminal/README.md) |
+| `xfce4-terminal/` | `accels.scm`, `terminalrc`, and Xfconf XML for patched Xfce Terminal | Links preferences and installs XML when Xfconf is stopped | [xfce4-terminal/README.md](xfce4-terminal/README.md) |
 | `xremap/` | Split-keyboard/mouse normalizer YAML, transient-service launcher wrapper & tests | Service unit linked & enabled | [xremap/README.md](xremap/README.md) |
 
 ---
@@ -215,18 +215,22 @@ config/
 ### Core Provisioning
 
 #### `bootstrap.sh`
-Restores user dotfiles, links systemd user services, and snapshots selected `/etc` files. The final stage requests administrator authentication to apply system configuration.
+Restores from the checkout containing the script. Preview first with `./bootstrap.sh --dry-run`. A full restore requests administrator authentication for the system stage.
 
 - **Options**:
+  - `--dry-run`: Preview the selected mode without writing files, starting services, building software or requesting privileges.
+  - `--capture`: Import differing regular settings and readable system files into the checkout without deploying anything. Existing links, SSH files, dconf, external builds and helper executables are excluded. The previous repository files are backed up under `$XDG_STATE_HOME/config-bootstrap/` (default `~/.local/state/config-bootstrap/`). Preview with `./bootstrap.sh --capture --dry-run` and review the diff for local settings or secrets before committing.
+  - `--with-network` and `--with-ufw`: Include the Wi-Fi/network or firewall files in restoration or capture. Review these rules before applying, especially over SSH.
+  - `--with-depth-preview`: Build, test and install the native KWin effect without restarting the compositor.
+  - `--nebula-only` or `--with-nebula`: Apply the [Nebula setup](nebula/README.md) alone or after workstation provisioning.
   - `--role managed-target` *(default)*: Links `~/.ssh/config` and `~/.ssh/authorized_keys`, installs the key-only `sshd` policy, and leaves any existing outgoing SSH client identity untouched.
   - `--role peer-workstation`: Performs everything above, validates any existing `~/.ssh/id_ed25519(.pub)`, or generates a new local Ed25519 key pair (printing its fingerprint and public key for enrollment) if both standard paths are absent.
   - `-h`, `--help`: Prints man-style usage documentation.
-- **Inputs**: Repository files under `~/Dev/config`, `~/.config/mozilla/firefox/profiles.ini` (for locating the default Firefox profile), and live files under `/etc` during the snapshot phase.
+- **Inputs**: Repository files, Firefox's `profiles.ini` and the optional external builds described in [tmux](tmux/README.md).
 - **Outputs / Side Effects**:
-  - Stops/disables obsolete `xremap-keyboard.service` and `xremap-wheel.service` and removes legacy xremap/taskbar files.
-  - Migrates and symlinks KDE, PCManFM/LibFM, Application Launcher, Git, Codex, Autostart, `environment.d`, Mousepad desktop override, Chrome flags/wrapper, systemd user units, PowerDevil helper, SSH user configs, and Firefox `user.js`.
-  - Runs `tmux/link.sh` and `dconf load /org/xfce/mousepad/preferences/ < mousepad/preferences.dconf`.
-  - Copies active `/etc` files (NetworkManager `20-connectivity.conf`, udev rules, `/usr/local/bin/kwin-monitor-change-reinit`, `nvidia-power-limit.service`, and UFW files) into the repository.
+  - Retires obsolete xremap services and preserves their old files. Backs up existing regular user files as `.bak`, numbering earlier backups, before linking. Unexpected symlinks stop the restore.
+  - Links the user settings listed above and loads the tracked Mousepad preferences via dconf. Rerun after Firefox creates a profile and with Xfconf stopped if the terminal XML was skipped.
+  - Installs [selected system files](etc/README.md) with numbered backups. Only `--with-ufw` requests UFW enablement and startup.
   - Reloads `systemd --user` and enables `wayland-scroll-daemon.service`, `xremap-meta-keyboard.service`, `copyq-window-toggle-loader.service`, `kde-refresh-powerdevil-after-lock.service`, `krfb-tunnel.service`, and `ydotool.service` (when available).
   - The administrator stage installs the SSH and wireless regulatory settings, `wireless-regdb`, and `hunspell-en_gb`. It runs `firefox/install-autoconfig.sh` and sets up `/usr/local/share/firefox-dictionaries`. It installs `asrock-nct6683-dkms-git` if the package is missing or its activation files are incomplete, runs `verify-dkms`, rebuilds the installed system's initramfs images, and enables the available system services. It validates and reloads `sshd`.
 
@@ -277,10 +281,6 @@ Restores user dotfiles, links systemd user services, and snapshots selected `/et
 
 ### Browsers (`chrome/` & `firefox/`)
 
-#### `nebula/`
-
-Run `./bootstrap.sh --nebula-only` to apply just the desktop mesh setup, or add `--with-nebula` to include it after the full workstation bootstrap. Restore the private inventory and existing device credentials first. See the [recovery and deployment guide](nebula/README.md) for certificate checks, relay deployment, mobile profiles and revocation.
-
 #### `chrome/`
 - **`google-chrome-fast`**: Wrapper for `/usr/bin/google-chrome-stable` supporting `--version`/`-V` (when stamped). With no arguments, opens `--new-window https://www.google.com/`; explicit arguments pass straight through.
 - **`activate-or-launch-chrome.sh`**: Uses `kdotool` and process inspection to cycle main-profile Chrome windows (excluding child processes and custom `--user-data-dir` instances), or launches `~/.local/bin/google-chrome-fast` when none exist.
@@ -318,7 +318,7 @@ Run `./bootstrap.sh --nebula-only` to apply just the desktop mesh setup, or add 
 
 ### 1. Workstation Provisioning Order
 
-1. **Clone to the expected checkout path** (`bootstrap.sh`, service units, and `xremap/meta-keyboard.yml` expect `~/Dev/config`):
+1. **Clone to the expected checkout path** (service units, and `xremap/meta-keyboard.yml` expect `~/Dev/config`):
    ```bash
    git clone https://github.com/Terrydaktal/config ~/Dev/config
    cd ~/Dev/config
@@ -329,24 +329,17 @@ Run `./bootstrap.sh --nebula-only` to apply just the desktop mesh setup, or add 
    - `etc/iw-regdomain` & `etc/modprobe.d/cfg80211-regdom.conf` (wireless regulatory domain `GB`)
    - `ssh/config` and `ssh/authorized_keys` (target hosts and permitted management public keys)
    - `etc/systemd/system/nvidia-power-limit.service` (123 W GPU power limit)
-3. **Run the main bootstrap script** (choose the SSH role explicitly):
+3. **Preview the changes, then choose one SSH role**:
    ```bash
+   ./bootstrap.sh --dry-run
    ./bootstrap.sh --role managed-target
    # Or, to also generate/validate a machine-local ~/.ssh/id_ed25519 client identity:
    ./bootstrap.sh --role peer-workstation
    ```
-   `bootstrap.sh` executes six ordered stages:
-   1. Disables/removes legacy xremap and taskbar user units/configs.
-   2. Migrates/symlinks user dotfiles, imports Mousepad dconf preferences, runs `tmux/link.sh`, configures SSH user files/role, and links Firefox `user.js`.
-   3. Snapshots live `/etc` NetworkManager connectivity, udev rules, KWin hotplug helper, NVIDIA power-limit unit, and UFW rules into the repo (copy-only).
-   4. Reloads `systemctl --user daemon-reload`.
-   5. Enables available session services, including the input daemons, CopyQ script loader, PowerDevil recovery, KRFB tunnel, and the separately installed `ydotool.service`.
-   6. Applies the system files and packages listed under [bootstrap.sh](#bootstrapsh), then verifies DKMS, rebuilds the installed system's initramfs images, and enables system services.
-4. **Complete manual / separately managed component setups** not performed by `bootstrap.sh`:
-   - **Shells & editors**: Follow the [Fish](fish/README.md), [Bash](bash/README.md), [Nano](nano/README.md), and [Xfce Terminal](xfce4-terminal/README.md) instructions for each file's destination and activation.
-   - **CopyQ**: Close CopyQ, symlink `CopyQ/copyq.conf` and `CopyQ/copyq-commands.ini` into `~/.config/copyq/`, and link `applications/net.local.copyq.desktop` into `~/.local/share/applications/` if you use that launcher. The session loader reads the KWin script from the checkout. See the [CopyQ README](CopyQ/README.md) for the paste helper and dependencies.
-   - **Native KWin Depth Preview effect**: Build with `bash kde/kwin/effects/desktop-depth-preview/build.sh` and install the resulting `.so` matching the running KWin ABI.
-   - **Optional `/etc` drop-ins**: Deliberately deploy `etc/modules-load.d/uinput.conf`, `etc/udev/rules.d/*`, `etc/udev/kwin-monitor-change-reinit`, `etc/iwd/main.conf`, `etc/NetworkManager/conf.d/*`, `etc/systemd/system/nvidia-power-limit.service`, and `etc/ufw/*` as appropriate for the target machine.
+   The default restore checks the file list, retires obsolete units, restores user settings, enables available user services and applies the system configuration. It does not deploy the mesh, replace network or firewall files, or build the native KWin effect unless requested. See [bootstrap options](#bootstrapsh).
+4. **Complete separately managed setups**:
+   - Install external builds and dependencies, including the [patched tmux tools](tmux/README.md), [CopyQ](CopyQ/README.md), Fish tools and input daemons.
+   - If needed, build the [native KWin effect](kde/kwin/effects/desktop-depth-preview/README.md) separately or select `--with-depth-preview` during restore.
    - **Pacman settings**: Review [etc/pacman.conf](etc/pacman.conf) against the target's live file. The snapshot includes the CoolerControl freeze and the workstation's CachyOS `znver4` repositories. Those repositories depend on a local `/etc/pacman.d/cachyos-v4-mirrorlist`.
 5. **Stamp versioned standalone scripts** (required for `--version` / `-V` on fresh checkouts or after editing those scripts):
    ```bash
@@ -441,9 +434,9 @@ The custom SSH unlock USB is built separately from `~/Desktop/boot`. Bootstrap's
 
 ## Notes & Caveats
 
-- **Checkout path**. Bootstrap reads `$HOME/Dev/config`. Some user services and xremap actions use literal `/home/lewis/Dev/config` paths. Adjust those paths for a different account or checkout location before enabling the services.
-- **Migration helper writes back to the repository**: `migrate_and_link()` in `bootstrap.sh` copies a differing regular live file **into the repository** before moving the original to `*.bak` and creating the symlink. Inspect existing files and run `git status` / `git diff` after running `bootstrap.sh` so unintended live state is not committed.
-- **System file ownership**: Bootstrap restores the SSH daemon policy and wireless regulatory files to `/etc`. It copies live NetworkManager connectivity settings, udev rules, the monitor hotplug helper, the NVIDIA power-limit unit, and UFW settings into the checkout. Pacman, iwd, optional NetworkManager settings, and the uinput module list are available for manual deployment. See [etc/README.md](etc/README.md).
+- **Checkout path**: Bootstrap uses its own directory. Some services and xremap actions still use literal `/home/lewis/Dev/config` paths.
+- **Direction**: Restore never imports differing local preferences. Applications can still write through symlinks. Only use `--capture` when live files should replace checkout settings.
+- **Verification**: Run `bash tests/bootstrap.sh` for isolated restore and capture checks. The test replaces the administrative stage and service commands; it does not install packages or modify live settings.
 - **Hardware-specific settings**: Device `/dev/input/by-id/` paths target a specific Corsair keyboard and Holtek USB gaming mouse; `packages/asrock-nct6683-dkms-git` targets ASRock NCT6683-family Super I/O sensors; `nvidia-power-limit.service` sets a 123 W GPU cap; `etc/iw-regdomain` selects `GB`; `kde/` files store workstation-specific monitor geometry and panel layouts; `etc/udev/kwin-monitor-change-reinit` assumes UID 1000. Review these before deploying to another machine.
 - **Security & secrets**: No private SSH keys, Codex auth/history, keyring data, or real `PASSGEN_PEPPER` values are tracked in this repository. Note that `bootstrap.sh` installs `ssh/authorized_keys` (granting incoming key-only access to the keys listed there), `etc/ssh/sshd_config.d/99-security.conf` sets `PermitRootLogin prohibit-password`, and `fish/config.fish` aliases `codex` to `codex --dangerously-bypass-approvals-and-sandbox` (deliberately overriding the stricter defaults in `codex/config.toml`).
 - **Live Plasma / Xfconf / CopyQ rewrites**: Running GUI apps overwrite their config files. Close CopyQ, PCManFM, or Plasma sessions as appropriate before replacing symlinked configs, and avoid restarting `xremap-meta-keyboard.service` during active work if any GUI app was launched via the direct fallback inside its cgroup.

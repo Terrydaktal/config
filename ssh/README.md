@@ -52,7 +52,7 @@ bash bootstrap.sh --role peer-workstation
 
 These are full-system bootstrap operations, not SSH-only installers. The
 script handles permissions separately from ordinary config migration: it keeps
-timestamped backups of existing regular client config and authorized-keys files
+`.bak` backups of existing regular client config and authorized-keys files
 and refuses unexpected symlinks. It does not copy a private identity from this
 repository. A newly generated peer public key still needs deliberate enrollment
 on its targets.

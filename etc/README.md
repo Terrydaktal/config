@@ -32,14 +32,18 @@ etc/
 
 | Files | What `bootstrap.sh` actually does |
 | --- | --- |
-| `iw-regdomain`, cfg80211 modprobe config, mkinitcpio wireless fragment | Uses the repository copies when present, seeds a missing copy from the live file, and restores the files to `/etc`. Ensures `wireless-regdb` and later rebuilds initramfs. |
+| `iw-regdomain`, cfg80211 modprobe config, mkinitcpio wireless fragment | Installs repository copies, ensures `wireless-regdb` and later rebuilds initramfs. |
 | SSH `99-security.conf` | Validates and installs the repository policy, checks the resulting configuration, enables/starts sshd, and reloads it. |
-| NetworkManager `20-connectivity.conf` | Copies the active system file into the repository; does not restore it from here. |
-| udev rules and monitor helper | Copies active files into the repository; does not install them from here. |
-| NVIDIA power-limit unit | Copies the active unit into the repository and enables the existing system service without starting it immediately. |
-| UFW files | Copies active state/rules into the repository and enables/starts UFW; does not restore these saved rule files. |
+| NetworkManager drop-ins, iwd, `conf.d/wireless-regdom` | `--with-network` installs these files without restarting networking or installing iwd. |
+| udev rules and monitor helper | Installs the rules and executable helper, then reloads the rules without triggering devices. |
+| `modules-load.d/uinput.conf`, Ananicy rules | Installs both files without loading modules or restarting Ananicy. |
+| NVIDIA power-limit unit | Installs the unit and enables it without starting it immediately. |
+| UFW files | `--with-ufw` installs the saved files and enables/starts UFW if available. No explicit reload of active rules. |
 | `pacman.conf` | Manual snapshot; bootstrap neither refreshes it from the system nor deploys it. Package commands use the live configuration. |
-| iwd, NetworkManager `30`/`40`, `conf.d/wireless-regdom`, `modules-load.d/uinput.conf` | Tracked here but not currently deployed by bootstrap. |
+
+Use `--dry-run` to preview. Only `--capture` imports readable regular files
+from this list, excluding SSH, the executable helper and pacman. The same
+network and firewall flags select optional files for capture.
 
 Review machine paths, UID, hardware limits, network access, and existing live
 files before provisioning. The full bootstrap has privileged effects beyond

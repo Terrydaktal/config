@@ -21,8 +21,8 @@ applications/
 ## Installation And Associations
 
 Their user installation location is `~/.local/share/applications/`.
-`bootstrap.sh` links the Mousepad entry only; CopyQ and dictation entry
-installation is separate. These entries reference programs/scripts that must
+`bootstrap.sh` links the Mousepad and CopyQ entries. Dictation entries
+are installed separately. These entries reference programs/scripts that must
 already exist. The absolute workstation paths need review on another machine.
 
 Desktop entries advertise launch actions and supported MIME types; the default

@@ -22,8 +22,10 @@ tmux/
    `attach-environment.sh`, plus `~/.local/bin/tmux-mosh`, are installed.
    The checked-in `integration.conf` describes that integration, but `link.sh`
    does not install it into libexec.
-3. Run `bash tmux/link.sh` from the config repository root, or let
-   `bootstrap.sh` invoke it.
+3. Run `bash tmux/link.sh` for the three configuration links below, or use
+   the full `bootstrap.sh`. Bootstrap also links `integration.conf` and, if
+   present, `~/repos/tmux/build/runtime/tmux`, the two helpers from
+   `~/repos/tmux/scripts/` and `~/Dev/tmux-mosh/tmux-mosh`.
 4. Use the Fish wrapper for new tmux commands. Linking configuration does not
    restart existing servers, replace their running configuration, or close sessions.
 

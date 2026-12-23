@@ -15,9 +15,10 @@ ufw/
 allowed and inbound TCP 5900 is denied. They do not contain all UFW defaults,
 before/after rules, interface state, or every possible external firewall rule.
 
-The corresponding system paths are `/etc/ufw/`. Bootstrap copies the live
-files into this directory and enables/starts UFW; it does not restore these
-snapshots to `/etc`. Do not treat a checkout as an applied firewall policy.
+Bootstrap leaves UFW alone unless you select `--with-ufw`. That option
+installs the files in `/etc/ufw/` and enables/starts UFW when available.
+Verify the active policy separately; an already running firewall is not
+explicitly reloaded. Use `--capture --with-ufw` to import readable files instead.
 
 The loopback-only [Krfb user service](../../systemd/README.md) has its own
 network restrictions for tunneled access. That unit's configuration is

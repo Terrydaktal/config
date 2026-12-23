@@ -26,8 +26,8 @@ preference, not a guarantee of availability on another account or machine.
 ## Installation And Overrides
 
 `bootstrap.sh` migrates/links `~/.codex/config.toml` to this file and sets its
-mode to 0600. Existing differing active settings can first be imported into
-the repository by the migration helper. It does not copy authentication,
+mode to 0600. Only `--capture` imports a differing regular config file.
+Review its contents before committing. Bootstrap does not copy authentication,
 session files, history, or other private runtime data into this folder.
 
 The [Fish alias](../fish/README.md) invokes Codex with

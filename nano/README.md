@@ -15,8 +15,8 @@ nano/
 | Ctrl+Z / Ctrl+U | `undo` |
 | Ctrl+W / Ctrl+H | `chopwordleft` |
 
-The intended target is a symlink at `~/.nanorc`. `bootstrap.sh` does not
-currently install it. Nano reads these bindings at startup; they do not
+`bootstrap.sh` links this file at `~/.nanorc`.
+Nano reads these bindings at startup; they do not
 configure the terminal or the global keyboard remapper.
 
 The [xremap configuration](../xremap/README.md) blocks Ctrl+W from the keyboards

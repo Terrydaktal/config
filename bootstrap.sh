@@ -1,15 +1,17 @@
 #!/usr/bin/env bash
-# Quoted ~/ paths are intentional inputs to migrate_and_link(), which expands
-# them only after accepting the complete path as one argument.
-# shellcheck disable=SC2088
-
 set -euo pipefail
 
 # Bootstrap script to set up symlinks and enable/start systemd services
 
-REPO_DIR="$HOME/Dev/config"
+REPO_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 ssh_machine_role=managed-target
 nebula_mode=off
+dry_run=false
+capture=false
+network=false
+firewall=false
+depth_preview=false
+role_given=false
 
 usage() {
 	cat <<'EOF'
@@ -17,8 +19,10 @@ NAME
     bootstrap.sh - restore the tracked CachyOS workstation configuration
 
 SYNOPSIS
-    bootstrap.sh [--role managed-target|peer-workstation] [--with-nebula]
-    bootstrap.sh --nebula-only
+    bootstrap.sh [--dry-run] [--role managed-target|peer-workstation]
+                 [--with-network] [--with-ufw] [--with-depth-preview] [--with-nebula]
+    bootstrap.sh --capture [--dry-run] [--with-network] [--with-ufw]
+    bootstrap.sh --nebula-only [--dry-run]
     bootstrap.sh --help
 
 DESCRIPTION
@@ -28,6 +32,20 @@ DESCRIPTION
     identity.
 
 OPTIONS
+    --dry-run
+        Print planned operations without writing files or invoking installers.
+    --capture
+        Import differing regular user settings and readable system snapshots
+        into the checkout. Do not link, enable services or request privileges.
+        Excludes SSH, helper binaries, dconf and external builds. Review
+        settings for embedded secrets before committing captured files.
+    --with-network
+        Include NetworkManager, iwd and the additional wireless-regdom file.
+    --with-ufw
+        Include the saved UFW configuration and IPv4/IPv6 rules. Restore
+        also enables and starts the service if available.
+    --with-depth-preview
+        Build, test and install the native KWin effect without reloading KWin.
     --role ROLE
         managed-target is the default and creates no outgoing private key.
         peer-workstation generates ~/.ssh/id_ed25519 when no client key exists.
@@ -39,12 +57,17 @@ OPTIONS
         Display this help text.
 
 OPERATION
+    Restore uses the repository as the source. Existing regular files are
+    backed up before replacement. Review --dry-run before applying changes.
+    Close applications that write preferences before restoring their files.
     managed-target authorizes the repository's management public keys and leaves
     any existing client private key untouched. peer-workstation does the same,
     then creates a unique Ed25519 client key pair if both standard key paths are
     absent. Existing keys are validated and never replaced.
 
 EXAMPLES
+    ./bootstrap.sh --dry-run
+    ./bootstrap.sh --capture --dry-run
     ./bootstrap.sh
     ./bootstrap.sh --role managed-target
     ./bootstrap.sh --role peer-workstation
@@ -83,6 +106,26 @@ fail() {
 
 while (($#)); do
 	case $1 in
+	--dry-run)
+		dry_run=true
+		shift
+		;;
+	--capture)
+		capture=true
+		shift
+		;;
+	--with-network)
+		network=true
+		shift
+		;;
+	--with-ufw)
+		firewall=true
+		shift
+		;;
+	--with-depth-preview)
+		depth_preview=true
+		shift
+		;;
 	--with-nebula | --nebula-only)
 		[[ $nebula_mode == off ]] || fail 'choose one Nebula mode'
 		nebula_mode=$1
@@ -90,6 +133,7 @@ while (($#)); do
 		;;
 	--role)
 		(($# >= 2)) || fail '--role requires managed-target or peer-workstation'
+		role_given=true
 		ssh_machine_role=$2
 		shift 2
 		;;
@@ -105,151 +149,231 @@ case $ssh_machine_role in
 managed-target | peer-workstation) ;;
 *) fail "invalid role: $ssh_machine_role" ;;
 esac
-readonly ssh_machine_role nebula_mode
-if [[ $nebula_mode == --nebula-only ]]; then
-	exec "$REPO_DIR/nebula/scripts/mesh.py" install --apply
+readonly ssh_machine_role nebula_mode capture dry_run network firewall depth_preview
+if $capture && { $role_given || $depth_preview || [[ $nebula_mode != off ]]; }; then
+	fail '--capture cannot be combined with deployment options'
 fi
 
-migrate_and_link() {
-	local src="$1"
-	local dest="$2"
-
-	# Expand tilde
-	src="${src/#\~/$HOME}"
-	dest="${dest/#\~/$HOME}"
-
-	# Ensure dest parent dir exists
-	mkdir -p "$(dirname "$dest")"
-
-	if [ -L "$src" ]; then
-		local current_link
-		current_link="$(readlink -f "$src")"
-		if [ "$current_link" = "$dest" ]; then
-			echo "✔ $src is already correctly symlinked to $dest"
-			return 0
-		else
-			echo "⚠ $src is a symlink but points to $current_link instead of $dest"
-			return 1
-		fi
-	fi
-
-	if [ -f "$src" ]; then
-		if [ -f "$dest" ]; then
-			if cmp -s "$src" "$dest"; then
-				echo "ℹ $src and $dest are identical. Symlinking..."
-			else
-				echo "⚠ $src and $dest differ. Updating repo version (git tracked)..."
-				cp "$src" "$dest"
-			fi
-		else
-			echo "➜ Moving $src to repo at $dest..."
-			cp "$src" "$dest"
-		fi
-
-		# Backup original file
-		mv "$src" "$src.bak"
-		# Create symlink
-		ln -s "$dest" "$src"
-		echo "✔ Linked $src -> $dest"
-	elif [ -f "$dest" ]; then
-		# Restore mode: dest exists but src doesn't
-		echo "➜ Restoring symlink for $src -> $dest"
-		mkdir -p "$(dirname "$src")"
-		ln -s "$dest" "$src"
-		echo "✔ Linked $src -> $dest"
+run() {
+	if $dry_run; then
+		printf 'Would run:'
+		printf ' %q' "$@"
+		printf '\n'
 	else
-		echo "✗ Neither $src nor $dest exists"
+		"$@"
 	fi
 }
 
-link_authorized_keys() {
-	local authorized_keys="$HOME/.ssh/authorized_keys"
-	local canonical_keys="$REPO_DIR/ssh/authorized_keys"
-	local backup
-
-	if [ ! -f "$canonical_keys" ] || [ -L "$canonical_keys" ]; then
-		echo "✗ Canonical authorized_keys is missing or unsafe: $canonical_keys" >&2
-		return 1
+if [[ $nebula_mode == --nebula-only ]]; then
+	if $role_given || $network || $firewall || $depth_preview; then
+		fail '--nebula-only cannot be combined with workstation options'
 	fi
-	if ! ssh-keygen -lf "$canonical_keys" >/dev/null; then
-		echo "✗ Canonical authorized_keys is invalid: $canonical_keys" >&2
-		return 1
+	run "$REPO_DIR/nebula/scripts/mesh.py" install --apply
+	exit 0
+fi
+
+# Use the same allowlist for preview, capture and restore.
+backup_dir=
+capture_file() {
+	local live=$1 tracked=$2 backup tmp
+	[[ -f $live && ! -L $live && ! $live -ef $tracked ]] || return 0
+	if [[ ! -r $live ]]; then
+		echo "Skipping unreadable file: $live" >&2
+		return
 	fi
-
-	mkdir -p "$HOME/.ssh"
-	chmod 0700 "$HOME/.ssh"
-	chmod 0600 "$canonical_keys"
-
-	if [ -L "$authorized_keys" ]; then
-		if [ "$(readlink -f "$authorized_keys")" = "$canonical_keys" ]; then
-			echo "✔ $authorized_keys is already linked to the canonical key list"
-			return 0
-		fi
-		echo "✗ $authorized_keys points to an unexpected location" >&2
-		return 1
+	if cmp -s "$live" "$tracked"; then return; fi
+	echo "Capture: $live -> $tracked"
+	$apply || return 0
+	if [[ -z $backup_dir ]]; then
+		local state=${XDG_STATE_HOME:-$HOME/.local/state}/config-bootstrap
+		mkdir -p "$state"
+		backup_dir=$(mktemp -d "$state/capture.XXXXXXXX")
+		echo "Original repository files: $backup_dir"
 	fi
-
-	if [ -e "$authorized_keys" ]; then
-		if [ ! -f "$authorized_keys" ]; then
-			echo "✗ $authorized_keys is not a regular file" >&2
-			return 1
-		fi
-		backup="${authorized_keys}.bak.$(date +%Y%m%dT%H%M%S)"
-		if [ -e "$backup" ]; then
-			echo "✗ Refusing to replace existing backup: $backup" >&2
-			return 1
-		fi
-		mv "$authorized_keys" "$backup"
-		echo "✔ Preserved the previous authorized_keys at $backup"
+	backup="$backup_dir/${tracked#"$REPO_DIR"/}"
+	mkdir -p "$(dirname "$backup")"
+	cp -pT -- "$tracked" "$backup"
+	tmp=$(mktemp "$tracked.XXXXXXXX")
+	if ! cat -- "$live" >"$tmp" || ! chmod --reference="$tracked" "$tmp" || ! mv -T -- "$tmp" "$tracked"; then
+		unlink "$tmp"
+		fail "could not capture $live"
 	fi
-
-	ln -s "$canonical_keys" "$authorized_keys"
-	echo "✔ Linked $authorized_keys -> $canonical_keys"
 }
 
-link_ssh_client_config() {
-	local client_config="$HOME/.ssh/config"
-	local canonical_config="$REPO_DIR/ssh/config"
-	local backup
+preserve() {
+	local path=$1
+	echo "Back up: $path -> $path.bak (numbered if occupied)"
+	if $apply; then mv -T --backup=numbered -- "$path" "$path.bak"; fi
+}
 
-	if [ ! -f "$canonical_config" ] || [ -L "$canonical_config" ]; then
-		echo "✗ Canonical SSH client config is missing or unsafe: $canonical_config" >&2
-		return 1
-	fi
-	if ! ssh -G -F "$canonical_config" ai >/dev/null; then
-		echo "✗ Canonical SSH client config is invalid: $canonical_config" >&2
-		return 1
-	fi
-
-	mkdir -p "$HOME/.ssh"
-	chmod 0700 "$HOME/.ssh"
-	chmod 0600 "$canonical_config"
-
-	if [ -L "$client_config" ]; then
-		if [ "$(readlink -f "$client_config")" = "$canonical_config" ]; then
-			echo "✔ $client_config is already linked to the canonical client config"
-			return 0
+user_file() {
+	local live=$1 tracked=$2 kind=${3:-config}
+	if [[ $kind == external ]]; then
+		$capture && return 0
+		if [[ ! -x $tracked || ! -f $tracked ]]; then
+			echo "External build missing, skipping: $tracked" >&2
+			return
 		fi
-		echo "✗ $client_config points to an unexpected location" >&2
-		return 1
+	elif [[ $kind == directory ]]; then
+		[[ -d $tracked && ! -L $tracked ]] || fail "missing script directory: $tracked"
+	else
+		[[ -f $tracked && ! -L $tracked && -r $tracked ]] || fail "missing or unsafe source: $tracked"
 	fi
-
-	if [ -e "$client_config" ]; then
-		if [ ! -f "$client_config" ]; then
-			echo "✗ $client_config is not a regular file" >&2
-			return 1
-		fi
-		backup="${client_config}.bak.$(date +%Y%m%dT%H%M%S)"
-		if [ -e "$backup" ]; then
-			echo "✗ Refusing to replace existing backup: $backup" >&2
-			return 1
-		fi
-		mv "$client_config" "$backup"
-		echo "✔ Preserved the previous SSH client config at $backup"
+	if $capture; then
+		if [[ $kind == config || $kind == xfconf ]]; then capture_file "$live" "$tracked"; fi
+		return 0
 	fi
+	# A parent directory may already point at the checkout. Moving the
+	# apparent regular file would then replace our own source with a loop.
+	[[ $live -ef $tracked ]] && return 0
+	if [[ -L $live ]]; then
+		local target
+		target=$(readlink -m -- "$live")
+		[[ $tracked == "$REPO_DIR"/tmux/* && ($target == "$REPO_DIR/tmux-simple/${tracked##*/}" ||
+			($live == "$HOME/.tmux.conf" && $target == "$REPO_DIR/legacy/tmux/tmux.conf")) ]] ||
+			fail "unexpected symlink: $live -> $target"
+	elif [[ -e $live && ! -f $live ]]; then
+		fail "not a regular file: $live"
+	fi
+	if [[ $kind == xfconf ]]; then
+		if cmp -s "$live" "$tracked"; then return; fi
+		if pgrep -u "$UID" -x xfconfd >/dev/null; then
+			echo "Skipping $live: close Xfconf and rerun to restore the XML" >&2
+			return
+		fi
+		echo "Install: $tracked -> $live"
+		if $apply; then install -DT --backup=numbered -m 600 "$tracked" "$live"; fi
+		return
+	fi
+	if [[ -e $live || -L $live ]]; then preserve "$live"; fi
+	echo "Link: $live -> $tracked"
+	if $apply; then
+		mkdir -p "$(dirname "$live")"
+		ln -sT -- "$tracked" "$live"
+	fi
+}
 
-	ln -s "$canonical_config" "$client_config"
-	echo "✔ Linked $client_config -> $canonical_config"
+user_units=(wayland-scroll-daemon.service xremap-meta-keyboard.service krfb-tunnel.service
+	copyq-window-toggle-loader.service kde-refresh-powerdevil-after-lock.service)
+
+user_files() {
+	local name config="$HOME/.config" data=${XDG_DATA_HOME:-$HOME/.local/share}
+	local bin="$HOME/.local/bin" libexec="$HOME/.local/libexec/tmux"
+	local tmux_config=${XDG_CONFIG_HOME:-$config}
+	[[ $tmux_config == /* ]] || tmux_config=$config
+	for name in kglobalshortcutsrc kdeglobals kwinrc kwinrulesrc kcminputrc plasma-localerc \
+		kxkbrc powerdevilrc powermanagementprofilesrc plasmashellrc \
+		plasma-org.kde.plasma.desktop-appletsrc baloofilerc mimeapps.list; do
+		user_file "$config/$name" "$REPO_DIR/kde/$name"
+	done
+	user_file "$data/kwin/scripts/undo-window-resize" "$REPO_DIR/kde/kwin/scripts/undo-window-resize" directory
+	user_file "$config/pcmanfm/default/pcmanfm.conf" "$REPO_DIR/pcmanfm/pcmanfm.conf"
+	user_file "$config/libfm/libfm.conf" "$REPO_DIR/pcmanfm/libfm.conf"
+	for name in pinned_apps.txt settings.txt window_size.txt; do
+		user_file "$config/applicationlauncher/$name" "$REPO_DIR/applicationlauncher/$name"
+	done
+
+	user_file "$HOME/.gitconfig" "$REPO_DIR/git/gitconfig"
+	user_file "$HOME/.codex/config.toml" "$REPO_DIR/codex/config.toml"
+	user_file "$HOME/.bashrc" "$REPO_DIR/bash/.bashrc"
+	user_file "$HOME/.nanorc" "$REPO_DIR/nano/.nanorc"
+	for name in config.fish ls_colours.dircolors fish_frozen_theme.fish; do
+		user_file "$config/fish/$name" "$REPO_DIR/fish/$name"
+	done
+	user_file "$data/fonts/HackTight-Regular.ttf" "$REPO_DIR/fish/fonts/hack-tight/HackTight-Regular.ttf" asset
+	for name in accels.scm terminalrc; do
+		user_file "$config/xfce4/terminal/$name" "$REPO_DIR/xfce4-terminal/$name"
+	done
+	user_file "$config/xfce4/xfconf/xfce-perchannel-xml/xfce4-terminal.xml" "$REPO_DIR/xfce4-terminal/xfce4-terminal.xml" xfconf
+
+	user_file "$HOME/.tmux.conf" "$REPO_DIR/tmux/tmux.conf"
+	user_file "$tmux_config/tmux-simple/tmux.conf" "$REPO_DIR/tmux/tmux.conf" alias
+	user_file "$tmux_config/fish/functions/tmux.fish" "$REPO_DIR/tmux/tmux.fish"
+	user_file "$libexec/integration.conf" "$REPO_DIR/tmux/integration.conf"
+	user_file "$bin/tmux" "$HOME/repos/tmux/build/runtime/tmux" external
+	user_file "$bin/tmux-mosh" "$HOME/Dev/tmux-mosh/tmux-mosh" external
+	for name in attach-environment.sh clipboard.sh; do
+		user_file "$libexec/$name" "$HOME/repos/tmux/scripts/$name" external
+	done
+
+	for name in copyq.conf copyq-commands.ini; do
+		user_file "$config/copyq/$name" "$REPO_DIR/CopyQ/$name"
+	done
+	user_file "$bin/copyq-wayland-paste" "$REPO_DIR/CopyQ/copyq-wayland-paste.sh" helper
+	for name in com.github.hluk.copyq.desktop import-environment.desktop; do
+		user_file "$config/autostart/$name" "$REPO_DIR/autostart/$name"
+	done
+	for name in org.xfce.mousepad.desktop net.local.copyq.desktop; do
+		user_file "$data/applications/$name" "$REPO_DIR/applications/$name"
+	done
+	user_file "$config/environment.d/90-nvidia-vaapi.conf" "$REPO_DIR/environment.d/90-nvidia-vaapi.conf"
+	user_file "$bin/google-chrome-fast" "$REPO_DIR/chrome/google-chrome-fast" helper
+	user_file "$config/chrome-flags.conf" "$REPO_DIR/chrome/chrome-flags.conf"
+
+	for name in "${user_units[@]}" copyq-show-window.service; do
+		user_file "$config/systemd/user/$name" "$REPO_DIR/systemd/user/$name"
+	done
+	user_file "$bin/kde-refresh-powerdevil-after-lock" "$REPO_DIR/systemd/user/kde-refresh-powerdevil-after-lock" helper
+	if [[ -n $profile ]]; then
+		user_file "$profile/user.js" "$REPO_DIR/firefox/user.js"
+	fi
+}
+
+system_args=()
+system_file() {
+	local path=$1 target=${2:-/$1} mode=${3:-644}
+	local source="$REPO_DIR/$path"
+	[[ -f $source && ! -L $source && -r $source ]] || fail "missing or unsafe source: $source"
+	if $capture; then
+		if [[ $mode != 755 ]]; then capture_file "$target" "$source"; fi
+	else
+		system_args+=("$source" "$target" "$mode")
+		if $dry_run; then echo "Install if changed: $source -> $target ($mode)"; fi
+	fi
+}
+
+system_files() {
+	local name
+	for name in iw-regdomain modprobe.d/cfg80211-regdom.conf mkinitcpio.conf.d/20-wireless-regdb.conf \
+		modules-load.d/uinput.conf ananicy.d/90-local-nice-values.rules systemd/system/nvidia-power-limit.service; do
+		system_file "etc/$name"
+	done
+	for name in hdd-scheduler xremap kwin-reinit-on-hotplug rapl; do
+		system_file "etc/udev/rules.d/99-$name.rules"
+	done
+	system_file etc/udev/kwin-monitor-change-reinit /usr/local/bin/kwin-monitor-change-reinit 755
+	if $network; then
+		for name in 20-connectivity 30-wifi-powersave-off 40-wifi-backend-iwd; do
+			system_file "etc/NetworkManager/conf.d/$name.conf"
+		done
+		system_file etc/iwd/main.conf
+		system_file etc/conf.d/wireless-regdom
+	fi
+	if $firewall; then
+		for name in ufw.conf user.rules user6.rules; do
+			system_file "etc/ufw/$name" "/etc/ufw/$name" 600
+		done
+	fi
+}
+
+firefox_profile() {
+	local root="$HOME/.config/mozilla/firefox" path
+	[[ -r $root/profiles.ini ]] || return 0
+	path=$(awk '
+		{ sub(/\r$/, "") }
+		/^\[/ { install = /^\[Install/; profile = /^\[Profile/ }
+		install && /^Default=./ { selected = substr($0, 9); exit }
+		profile && /^Path=./ && !first { first = substr($0, 6) }
+		END { print selected ? selected : first }
+	' "$root/profiles.ini")
+	[[ -n $path ]] || return 0
+	[[ $path == /* ]] || path="$root/$path"
+	if [[ -d $path ]]; then printf '%s\n' "$path"; fi
+}
+
+ssh_files() {
+	user_file "$HOME/.ssh/config" "$REPO_DIR/ssh/config" ssh
+	user_file "$HOME/.ssh/authorized_keys" "$REPO_DIR/ssh/authorized_keys" ssh
 }
 
 configure_outgoing_ssh_identity() {
@@ -318,8 +442,7 @@ configure_outgoing_ssh_identity() {
 	cat "$public_key"
 }
 
-configure_system() {
-	local bootstrap_user
+check_system() {
 	local required_source
 	local -a required_sources=(
 		"$REPO_DIR/etc/iw-regdomain"
@@ -340,18 +463,25 @@ configure_system() {
 		"$REPO_DIR/packages/asrock-nct6683-dkms-git/asrock-nct6683.modprobe"
 	)
 
-	command -v pkexec >/dev/null 2>&1 || {
-		echo "✗ pkexec is required for system configuration" >&2
-		return 1
-	}
-
 	for required_source in "${required_sources[@]}"; do
-		if [ ! -r "$required_source" ]; then
+		if [[ ! -f $required_source || ! -r $required_source || -L $required_source ]]; then
 			echo "✗ Required repository source is missing: $required_source" >&2
 			return 1
 		fi
 	done
 
+	if $dry_run; then
+		echo "Would install SSH policy, wireless-regdb, hunspell-en_gb and Firefox AutoConfig"
+		echo "Would reload udev rules, verify the fan driver and rebuild initramfs"
+		echo "Would enable available timesyncd, NVIDIA power-limit and SSH services and reload sshd"
+		if $firewall; then echo "Would enable and start UFW if available"; fi
+		return
+	fi
+	command -v pkexec >/dev/null || fail 'administrative authentication unavailable'
+}
+
+configure_system() {
+	local bootstrap_user
 	bootstrap_user="$(id -un)"
 	# Variables in the quoted program expand in the administrative shell.
 	# shellcheck disable=SC2016
@@ -360,6 +490,8 @@ set -euo pipefail
 
 repo_dir=$1
 bootstrap_user=$2
+firewall=$3
+shift 3
 package_dir="$repo_dir/packages/asrock-nct6683-dkms-git"
 sshd_policy_source="$repo_dir/etc/ssh/sshd_config.d/99-security.conf"
 sshd_policy_target=/etc/ssh/sshd_config.d/99-security.conf
@@ -369,8 +501,20 @@ command -v sshd >/dev/null 2>&1 || {
     echo "OpenSSH server is required before applying the SSH policy" >&2
     exit 1
 }
+install_config() {
+    local source=$1 target=$2 mode=$3
+    if [[ -L $target || ( -e $target && ! -f $target ) ]]; then
+        echo "Refusing to replace unexpected target: $target" >&2
+        exit 1
+    fi
+    if cmp -s "$source" "$target" && [[ $(stat -c %u:%g:%a "$target") == "0:0:$mode" ]]; then
+        return
+    fi
+    install -DT --backup=numbered -m "$mode" "$source" "$target"
+}
+
 sshd -t -f "$sshd_policy_source"
-install -Dm644 "$sshd_policy_source" "$sshd_policy_target"
+install_config "$sshd_policy_source" "$sshd_policy_target" 644
 if [[ -f $legacy_installer_policy ]] && cmp -s "$legacy_installer_policy" <(
     printf "%s\n" \
         "PermitRootLogin prohibit-password" \
@@ -382,11 +526,12 @@ if [[ -f $legacy_installer_policy ]] && cmp -s "$legacy_installer_policy" <(
 fi
 sshd -t
 
-install -Dm644 "$repo_dir/etc/iw-regdomain" /etc/iw-regdomain
-install -Dm644 "$repo_dir/etc/modprobe.d/cfg80211-regdom.conf" \
-    /etc/modprobe.d/cfg80211-regdom.conf
-install -Dm644 "$repo_dir/etc/mkinitcpio.conf.d/20-wireless-regdb.conf" \
-    /etc/mkinitcpio.conf.d/20-wireless-regdb.conf
+while (( $# )); do
+    install_config "$1" "$2" "$3"
+    shift 3
+done
+systemctl daemon-reload
+udevadm control --reload-rules
 rm -f /etc/modprobe.d/nct6687-alias.conf
 pacman -S --needed --noconfirm wireless-regdb hunspell-en_gb
 
@@ -477,276 +622,120 @@ enable_system_unit() {
 
 enable_system_unit systemd-timesyncd.service now
 enable_system_unit nvidia-power-limit.service enable
-enable_system_unit ufw.service now
+if [[ $firewall == true ]]; then enable_system_unit ufw.service now; fi
 enable_system_unit sshd.service now
 systemctl reload sshd.service
-' bash "$REPO_DIR" "$bootstrap_user"
+' bash "$REPO_DIR" "$bootstrap_user" "$firewall" "${system_args[@]}"
 }
 
-echo "=== 1. Disabling and removing redundant xremap configs/services ==="
-redundant_services=(
-	"xremap-keyboard.service"
-	"xremap-wheel.service"
-)
-for svc in "${redundant_services[@]}"; do
-	if systemctl --user is-enabled "$svc" &>/dev/null; then
-		echo "Stopping and disabling $svc..."
-		systemctl --user stop "$svc" || true
-		systemctl --user disable "$svc" || true
-	fi
-done
-
-redundant_files=(
-	"~/.config/systemd/user/xremap-keyboard.service"
-	"~/.config/systemd/user/xremap-wheel.service"
-	"~/.config/systemd/user/launch-taskbar-app@.service"
-	"~/.config/xremap/keyboard.yml"
-	"~/.config/xremap/config.yml"
-	"~/.config/xremap/test_config.yml"
-)
-for f in "${redundant_files[@]}"; do
-	f_expanded="${f/#\~/$HOME}"
-	if [ -f "$f_expanded" ] || [ -L "$f_expanded" ]; then
-		echo "Deleting redundant file/symlink: $f"
-		rm -f "$f_expanded"
-	fi
-done
-
-echo -e "\n=== 2. Migrating and symlinking configuration files ==="
-
-# KDE configs
-migrate_and_link "~/.config/kglobalshortcutsrc" "$REPO_DIR/kde/kglobalshortcutsrc"
-migrate_and_link "~/.config/kdeglobals" "$REPO_DIR/kde/kdeglobals"
-migrate_and_link "~/.config/kwinrc" "$REPO_DIR/kde/kwinrc"
-kwin_scripts_dir=${XDG_DATA_HOME:-"$HOME/.local/share"}/kwin/scripts
-resize_script="$kwin_scripts_dir/undo-window-resize"
-mkdir -p "$kwin_scripts_dir"
-if [[ ! "$resize_script" -ef "$REPO_DIR/kde/kwin/scripts/undo-window-resize" ]]; then
-	ln -sT "$REPO_DIR/kde/kwin/scripts/undo-window-resize" "$resize_script"
-fi
-migrate_and_link "~/.config/kwinrulesrc" "$REPO_DIR/kde/kwinrulesrc"
-migrate_and_link "~/.config/kcminputrc" "$REPO_DIR/kde/kcminputrc"
-migrate_and_link "~/.config/plasma-localerc" "$REPO_DIR/kde/plasma-localerc"
-migrate_and_link "~/.config/kxkbrc" "$REPO_DIR/kde/kxkbrc"
-migrate_and_link "~/.config/powerdevilrc" "$REPO_DIR/kde/powerdevilrc"
-migrate_and_link "~/.config/powermanagementprofilesrc" "$REPO_DIR/kde/powermanagementprofilesrc"
-migrate_and_link "~/.config/plasmashellrc" "$REPO_DIR/kde/plasmashellrc"
-migrate_and_link "~/.config/plasma-org.kde.plasma.desktop-appletsrc" "$REPO_DIR/kde/plasma-org.kde.plasma.desktop-appletsrc"
-migrate_and_link "~/.config/baloofilerc" "$REPO_DIR/kde/baloofilerc"
-migrate_and_link "~/.config/mimeapps.list" "$REPO_DIR/kde/mimeapps.list"
-
-# PCManFM and LibFM configs
-migrate_and_link "~/.config/pcmanfm/default/pcmanfm.conf" "$REPO_DIR/pcmanfm/pcmanfm.conf"
-migrate_and_link "~/.config/libfm/libfm.conf" "$REPO_DIR/pcmanfm/libfm.conf"
-
-# Application Launcher configs
-migrate_and_link "~/.config/applicationlauncher/pinned_apps.txt" "$REPO_DIR/applicationlauncher/pinned_apps.txt"
-migrate_and_link "~/.config/applicationlauncher/settings.txt" "$REPO_DIR/applicationlauncher/settings.txt"
-migrate_and_link "~/.config/applicationlauncher/window_size.txt" "$REPO_DIR/applicationlauncher/window_size.txt"
-
-# Git config
-migrate_and_link "~/.gitconfig" "$REPO_DIR/git/gitconfig"
-
-# Codex CLI settings only; credentials, history and runtime state stay in ~/.codex.
-migrate_and_link "$HOME/.codex/config.toml" "$REPO_DIR/codex/config.toml"
-chmod 600 "$REPO_DIR/codex/config.toml"
-
-# Native patched tmux loads the canonical config through ~/.tmux.conf.
-bash "$REPO_DIR/tmux/link.sh"
-
-# CopyQ autostart
-migrate_and_link "~/.config/autostart/com.github.hluk.copyq.desktop" "$REPO_DIR/autostart/com.github.hluk.copyq.desktop"
-
-# Import environment autostart
-migrate_and_link "~/.config/autostart/import-environment.desktop" "$REPO_DIR/autostart/import-environment.desktop"
-
-# Session environment
-migrate_and_link "~/.config/environment.d/90-nvidia-vaapi.conf" "$REPO_DIR/environment.d/90-nvidia-vaapi.conf"
-
-# Mousepad preferences live in dconf; import only the tracked keys, not session state.
-command -v dconf >/dev/null 2>&1 || fail 'dconf is required to restore Mousepad preferences'
-dconf load /org/xfce/mousepad/preferences/ <"$REPO_DIR/mousepad/preferences.dconf"
-echo "Restored Mousepad preferences from $REPO_DIR/mousepad/preferences.dconf"
-
-# Mousepad desktop override launcher
-migrate_and_link "~/.local/share/applications/org.xfce.mousepad.desktop" "$REPO_DIR/applications/org.xfce.mousepad.desktop"
-
-# Chrome launcher wrapper
-migrate_and_link "~/.local/bin/google-chrome-fast" "$REPO_DIR/chrome/google-chrome-fast"
-migrate_and_link "~/.config/chrome-flags.conf" "$REPO_DIR/chrome/chrome-flags.conf"
-
-# Systemd user units (already in repo)
-migrate_and_link "~/.config/systemd/user/wayland-scroll-daemon.service" "$REPO_DIR/systemd/user/wayland-scroll-daemon.service"
-migrate_and_link "~/.config/systemd/user/xremap-meta-keyboard.service" "$REPO_DIR/systemd/user/xremap-meta-keyboard.service"
-migrate_and_link "~/.config/systemd/user/krfb-tunnel.service" "$REPO_DIR/systemd/user/krfb-tunnel.service"
-migrate_and_link "~/.config/systemd/user/copyq-window-toggle-loader.service" "$REPO_DIR/systemd/user/copyq-window-toggle-loader.service"
-migrate_and_link "~/.config/systemd/user/copyq-show-window.service" "$REPO_DIR/systemd/user/copyq-show-window.service"
-
-# New systemd user unit & helper script
-migrate_and_link "~/.config/systemd/user/kde-refresh-powerdevil-after-lock.service" "$REPO_DIR/systemd/user/kde-refresh-powerdevil-after-lock.service"
-migrate_and_link "~/.local/bin/kde-refresh-powerdevil-after-lock" "$REPO_DIR/systemd/user/kde-refresh-powerdevil-after-lock"
-
-# SSH user configs
-link_ssh_client_config
-link_authorized_keys
-configure_outgoing_ssh_identity "$ssh_machine_role"
-
-# Firefox user.js
-# profiles.ini has a random prefix per installation (e.g. nbw40052.default-release).
-# We read the Default= key from the [Install*] section (set when Firefox first runs)
-# and fall back to Path= from [Profile0] for fresh installs that lack [Install*].
-FIREFOX_PROFILES_DIR="$HOME/.config/mozilla/firefox"
-if [ -f "$FIREFOX_PROFILES_DIR/profiles.ini" ]; then
-	FF_PROFILE=$(awk -F= '
-        /^\[Install/       { in_install=1 }
-        /^\[/              { if (!in_install) in_install=0 }
-        in_install && /^Default=/ { print $2; found=1; exit }
-        END { if (!found) { } }
-    ' "$FIREFOX_PROFILES_DIR/profiles.ini")
-	# Fallback: read Path= from [Profile0] for fresh installs
-	if [ -z "$FF_PROFILE" ]; then
-		FF_PROFILE=$(awk -F= '/^Path=/ { print $2; exit }' "$FIREFOX_PROFILES_DIR/profiles.ini")
-	fi
-	if [ -n "$FF_PROFILE" ]; then
-		migrate_and_link "$FIREFOX_PROFILES_DIR/$FF_PROFILE/user.js" "$REPO_DIR/firefox/user.js"
-
-		# Remove profile dictionary copies created by the superseded workaround.
-		# Firefox now reads the dedicated system directory configured in user.js.
-		legacy_dictionary_dir="$FIREFOX_PROFILES_DIR/$FF_PROFILE/dictionaries"
-		for dict in en-GB en_GB en-GB-large en_GB-large en-US en_US; do
-			for suffix in aff dic; do
-				legacy_dictionary="$legacy_dictionary_dir/$dict.$suffix"
-				system_dictionary="/usr/share/hunspell/en_GB-large.$suffix"
-				if [ -f "$legacy_dictionary" ] && [ -f "$system_dictionary" ] && cmp -s "$legacy_dictionary" "$system_dictionary"; then
-					rm -f "$legacy_dictionary"
-				fi
-			done
-		done
-		rmdir "$legacy_dictionary_dir" 2>/dev/null || true
-	else
-		echo "⚠ Could not determine Firefox default profile from profiles.ini"
-	fi
-else
-	echo "⚠ Firefox profiles.ini not found, skipping user.js symlink"
-fi
-
-echo -e "\n=== 3. Tracking system files (Copy Only) ==="
-# Track NetworkManager connectivity check config
-mkdir -p "$REPO_DIR/etc/NetworkManager/conf.d"
-if [ -f "/etc/NetworkManager/conf.d/20-connectivity.conf" ]; then
-	cp "/etc/NetworkManager/conf.d/20-connectivity.conf" "$REPO_DIR/etc/NetworkManager/conf.d/20-connectivity.conf"
-	echo "✔ Copied /etc/NetworkManager/conf.d/20-connectivity.conf to repo"
-else
-	echo "⚠ /etc/NetworkManager/conf.d/20-connectivity.conf not found"
-fi
-
-# Track early wireless regulatory configuration. On a fresh installation the
-# repository copies are preserved here and restored by configure_system().
-system_config_files=(
-	"/etc/iw-regdomain:etc/iw-regdomain"
-	"/etc/modprobe.d/cfg80211-regdom.conf:etc/modprobe.d/cfg80211-regdom.conf"
-	"/etc/mkinitcpio.conf.d/20-wireless-regdb.conf:etc/mkinitcpio.conf.d/20-wireless-regdb.conf"
-)
-for system_config in "${system_config_files[@]}"; do
-	IFS=: read -r system_path repo_path <<<"$system_config"
-	if [ -f "$REPO_DIR/$repo_path" ]; then
-		if [ -f "$system_path" ] && cmp -s "$system_path" "$REPO_DIR/$repo_path"; then
-			echo "✔ $system_path matches the repository"
-		else
-			echo "ℹ $system_path will be restored from the repository"
+retire_legacy_files() {
+	local svc name
+	for svc in xremap-keyboard.service xremap-wheel.service; do
+		if $dry_run; then
+			echo "Would disable obsolete $svc if enabled"
+		elif systemctl --user is-enabled "$svc" &>/dev/null; then
+			systemctl --user disable --now "$svc"
 		fi
-	elif [ -f "$system_path" ]; then
-		mkdir -p "$(dirname "$REPO_DIR/$repo_path")"
-		cp "$system_path" "$REPO_DIR/$repo_path"
-		echo "✔ Copied $system_path to repo"
-	else
-		echo "✗ Neither $system_path nor $REPO_DIR/$repo_path exists" >&2
-		exit 1
-	fi
-done
+	done
+	for name in systemd/user/{xremap-keyboard,xremap-wheel,launch-taskbar-app@}.service \
+		xremap/{keyboard,config,test_config}.yml; do
+		local path="$HOME/.config/$name"
+		if [[ -f $path || -L $path ]]; then preserve "$path"; fi
+	done
+}
 
-# Track custom udev rules
-mkdir -p "$REPO_DIR/etc/udev/rules.d"
-udev_rules=(
-	"99-hdd-scheduler.rules"
-	"99-xremap.rules"
-	"99-kwin-reinit-on-hotplug.rules"
-	"99-rapl.rules"
-)
-for rule in "${udev_rules[@]}"; do
-	if [ -f "/etc/udev/rules.d/$rule" ]; then
-		cp "/etc/udev/rules.d/$rule" "$REPO_DIR/etc/udev/rules.d/$rule"
-		echo "✔ Copied udev rule $rule to repo"
-	else
-		echo "⚠ udev rule $rule not found"
-	fi
-done
+clean_legacy_dictionaries() {
+	# Remove profile dictionary copies created by the superseded workaround.
+	# Firefox now reads the dedicated system directory configured in user.js.
+	legacy_dictionary_dir="$profile/dictionaries"
+	for dict in en-GB en_GB en-GB-large en_GB-large en-US en_US; do
+		for suffix in aff dic; do
+			legacy_dictionary="$legacy_dictionary_dir/$dict.$suffix"
+			system_dictionary="/usr/share/hunspell/en_GB-large.$suffix"
+			if [ -f "$legacy_dictionary" ] && [ -f "$system_dictionary" ] && cmp -s "$legacy_dictionary" "$system_dictionary"; then
+				rm -f "$legacy_dictionary"
+			fi
+		done
+	done
+	rmdir "$legacy_dictionary_dir" 2>/dev/null || true
+}
 
-# Track the helper used by the identity-aware KWin hotplug rule
-if [ -f "/usr/local/bin/kwin-monitor-change-reinit" ]; then
-	cp "/usr/local/bin/kwin-monitor-change-reinit" "$REPO_DIR/etc/udev/kwin-monitor-change-reinit"
-	chmod 0755 "$REPO_DIR/etc/udev/kwin-monitor-change-reinit"
-	echo "✔ Copied KWin monitor-change helper to repo"
+# Preflight every destination before replacing any preferences. A preview
+# uses the same file lists, but never calls installers or service managers.
+profile=$(firefox_profile)
+if [[ -z $profile ]]; then echo "No Firefox profile found; rerun after first launch to link user.js" >&2; fi
+apply=false
+inspect_files() {
+	system_args=()
+	user_files
+	system_files
+	if ! $capture; then ssh_files; fi
+}
+if $dry_run; then
+	echo "Dry run: no files or services will be changed."
+	inspect_files
 else
-	echo "⚠ /usr/local/bin/kwin-monitor-change-reinit not found"
+	inspect_files >/dev/null
+	apply=true
+fi
+if $capture; then
+	if $apply; then inspect_files; fi
+	echo "Capture only: review the repository diff for local data before committing."
+	exit 0
 fi
 
-# Track custom systemd system services
-mkdir -p "$REPO_DIR/etc/systemd/system"
-if [ -f "/etc/systemd/system/nvidia-power-limit.service" ]; then
-	cp "/etc/systemd/system/nvidia-power-limit.service" "$REPO_DIR/etc/systemd/system/nvidia-power-limit.service"
-	echo "✔ Copied /etc/systemd/system/nvidia-power-limit.service to repo"
-else
-	echo "⚠ /etc/systemd/system/nvidia-power-limit.service not found"
+if $apply; then
+	command -v dconf >/dev/null || fail 'dconf is required to restore Mousepad preferences'
+	ssh-keygen -lf "$REPO_DIR/ssh/authorized_keys" >/dev/null
+	ssh -G -F "$REPO_DIR/ssh/config" ai >/dev/null
 fi
+[[ -r $REPO_DIR/mousepad/preferences.dconf ]] || fail 'missing Mousepad preferences'
+check_system
 
-# Track custom UFW configuration
-mkdir -p "$REPO_DIR/etc/ufw"
-ufw_files=(
-	"ufw.conf"
-	"user.rules"
-	"user6.rules"
-)
-for f in "${ufw_files[@]}"; do
-	if [ -f "/etc/ufw/$f" ]; then
-		cp "/etc/ufw/$f" "$REPO_DIR/etc/ufw/$f"
-		echo "✔ Copied /etc/ufw/$f to repo"
+if $depth_preview; then
+	build="$REPO_DIR/kde/kwin/effects/desktop-depth-preview/build.sh"
+	plugin=/usr/lib/qt6/plugins/kwin/effects/plugins/desktop-depth-preview.so
+	if $dry_run; then
+		echo "Would build and test $build, then install $plugin"
 	else
-		echo "⚠ /etc/ufw/$f not found"
+		output=$(bash "$build" | tee /dev/stderr)
+		binary=${output##*$'\n'}
+		[[ -f $binary && ! -L $binary ]] || fail 'KWin build did not return a plugin'
+		system_args+=("$binary" "$plugin" 755)
 	fi
-done
-
-# Verify the repository-owned SSH daemon configuration. configure_system()
-# restores this file after the non-privileged tracking phase.
-sshd_policy=/etc/ssh/sshd_config.d/99-security.conf
-if [ -f "$sshd_policy" ] && cmp -s "$sshd_policy" "$REPO_DIR/etc/ssh/sshd_config.d/99-security.conf"; then
-	echo "✔ $sshd_policy matches the repository"
-else
-	echo "ℹ $sshd_policy will be restored from the repository"
 fi
 
-echo -e "\n=== 4. Reloading systemd user manager ==="
-systemctl --user daemon-reload
-echo "✔ Reloaded systemd user daemon"
+retire_legacy_files
+if $apply; then
+	user_files
+	chmod 600 "$REPO_DIR/codex/config.toml"
+	mkdir -p "$HOME/.ssh"
+	chmod 700 "$HOME/.ssh"
+	chmod 600 "$REPO_DIR/ssh/config" "$REPO_DIR/ssh/authorized_keys"
+	ssh_files
+	configure_outgoing_ssh_identity "$ssh_machine_role"
+	if [[ -n $profile ]]; then clean_legacy_dictionaries; fi
+	dconf load /org/xfce/mousepad/preferences/ <"$REPO_DIR/mousepad/preferences.dconf"
+else
+	echo "Would set SSH permissions and configure identity for $ssh_machine_role"
+	echo "Would clean legacy Firefox aliases and load Mousepad preferences from mousepad/preferences.dconf"
+fi
 
-echo -e "\n=== 5. Enabling systemd user services ==="
-for svc in wayland-scroll-daemon.service xremap-meta-keyboard.service copyq-window-toggle-loader.service kde-refresh-powerdevil-after-lock.service krfb-tunnel.service ydotool.service; do
-	if systemctl --user is-enabled "$svc" &>/dev/null; then
-		echo "✔ User service is already enabled: $svc"
-	elif systemctl --user list-unit-files "$svc" &>/dev/null; then
-		echo "Enabling user service: $svc"
+run systemctl --user daemon-reload
+for svc in "${user_units[@]}" ydotool.service; do
+	if $dry_run; then
+		echo "Would enable $svc if available"
+	elif systemctl --user is-enabled "$svc" &>/dev/null; then
+		echo "Already enabled: $svc"
+	elif systemctl --user cat "$svc" &>/dev/null; then
 		systemctl --user enable "$svc"
 	else
-		echo "⚠ User service not found, skipping: $svc"
+		echo "User service not found, skipping: $svc" >&2
 	fi
 done
 
-echo -e "\n=== 6. Enabling systemd system services ==="
-echo "Administrator authentication will restore system configuration, verify fan-control DKMS, rebuild initramfs images, and enable available system services."
-configure_system
-echo "✔ System configuration restored and verified"
+if $apply; then configure_system; fi
 if [[ $nebula_mode == --with-nebula ]]; then
-	"$REPO_DIR/nebula/scripts/mesh.py" install --apply
+	run "$REPO_DIR/nebula/scripts/mesh.py" install --apply
 fi
-
-echo -e "\n★ Bootstrap complete (SSH role: $ssh_machine_role)! Please verify with 'git status' in ~/Dev/config."
+echo "Finished (SSH role: $ssh_machine_role)."

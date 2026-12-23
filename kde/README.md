@@ -66,16 +66,16 @@ and custom scheme desktop entries must be installed separately.
 
 ## Installation
 
-`bootstrap.sh` migrates/links the top-level config files to their same-named
-locations under `~/.config/`. A differing regular live file is imported into
-the repository before it is replaced by a link. Review existing state first.
+`bootstrap.sh` backs up regular files and links the top-level configs to
+their same-named locations under `~/.config/`. Use `--capture` instead to
+import differing regular files into the repository.
 Plasma and KWin also write these files while running, so a link is not a
 read-only deployment or an immediate live reload.
 
 The KWin plugin sources are separate from those links. Enabling a plugin in
 `kwinrc` does not build or install it. The native
 [Desktop Depth Preview](kwin/effects/desktop-depth-preview/README.md) effect
-is built and installed separately; the user loader service can load
+is built and installed with `--with-depth-preview`; the user loader service can load
 [the CopyQ script](kwin/scripts/copyq-window-toggle/README.md) directly from
 the checkout. The applicationlauncher and dictation plugins referenced in
 `kwinrc` belong to their own projects and are not implemented here.

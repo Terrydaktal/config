@@ -25,4 +25,4 @@ sudo install -Dm0644 etc/ananicy.d/90-local-nice-values.rules /etc/ananicy.d/90-
 sudo systemctl restart ananicy-cpp.service
 ```
 
-`bootstrap.sh` does not install this rule set.
+`bootstrap.sh` installs this rule set but does not restart the daemon.

@@ -12,8 +12,8 @@ iwd/
 uses the `PowerSaveDisable=*` driver quirk. These are explicit workstation
 overrides; they do not establish that a particular driver applied them.
 
-The intended path is `/etc/iwd/main.conf`. Bootstrap currently does not deploy
-this file or install/start iwd. Backend selection is the separate
+`bootstrap.sh --with-network` installs `/etc/iwd/main.conf` but does not
+install or start iwd. Backend selection is the separate
 [`../NetworkManager/conf.d/40-wifi-backend-iwd.conf`](../NetworkManager/README.md)
 setting. Wireless regulatory configuration is documented in
 [`../README.md`](../README.md).

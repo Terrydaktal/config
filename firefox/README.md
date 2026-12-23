@@ -90,7 +90,7 @@ and dedicated directory. It reads
 profile and otherwise the first profile path, to select the `user.js` target.
 It does not configure every profile automatically. Review the selected profile
 and existing files before running the full bootstrap, which also configures
-unrelated system settings and may import existing preferences into the repo.
+unrelated system settings. Only `--capture` imports differing local preferences.
 
 `install-autoconfig.sh` installs the shared loader, selector, and modules;
 it does not install the dictionary package or create the dictionary directory.

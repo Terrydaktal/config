@@ -52,6 +52,7 @@ builds the effect, runs CTest, and prints the built `.so` path. It does not
 install the plugin or reload KWin.
 
 Plugin installation is separate and must match the running KWin ABI.
-`kde/kwinrc` enables the plugin, but bootstrap does not build/install it.
+`kde/kwinrc` enables the plugin. The optional `bootstrap.sh --with-depth-preview`
+stage builds, tests and installs it without restarting KWin.
 Avoid restarting the compositor as an incidental way to apply documentation
 or preference edits; it is a separate session-sensitive operation.

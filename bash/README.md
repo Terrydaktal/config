@@ -33,6 +33,6 @@ file, and shell history are not stored here.
 ## Installation
 
 The intended target is `~/.bashrc`, symlinked to this file after preserving any
-existing configuration. `bootstrap.sh` does not currently create the link.
+existing configuration. `bootstrap.sh` creates this link.
 The file runs during interactive Bash startup; it does not install its local
 helper programs or change the login shell.
