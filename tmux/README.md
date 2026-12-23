@@ -72,10 +72,14 @@ If you change the desktop foreground or background, update `window-style` to mat
   at an empty idle prompt. Desktop Ctrl+C and a distinct shifted shortcut
   over Mosh do nothing during live Pi input. Without viewer support, the
   mobile shortcut detaches directly and the desktop shortcut uses native clear.
+- In automatic Codex sessions and Pi with the viewer extension, submitting
+  `/quit` or `/exit` detaches just the viewer pressing Enter, even the last
+  viewer. The agent keeps running. This requires an editor with tagged
+  Enter support. Outside tmux these commands still quit the application.
 - In agy Ctrl+C detaches immediately and Ctrl+Shift+C does nothing.
-- Ctrl+Alt+C sends Ctrl+C to the agent from live input. Typed `/exit` still
-  reaches the application; it can close agy or Pi for everyone. In automatic
-  Codex sessions, `/exit` detaches a shared viewer and quits for the last one.
+- Ctrl+Alt+C sends Ctrl+C to the agent from live input. In automatic Codex
+  sessions it can quit Codex at an empty idle prompt on the last viewer.
+  In agy a typed `/exit` can still close the application for everyone.
 - Typing returns to live input with the patched backend. Wheel history uses
   the local XFCE terminal's **Rows per wheel notch** while smooth wheel scrolling
   is enabled. Fractional rows accumulate separately in each direction for each
