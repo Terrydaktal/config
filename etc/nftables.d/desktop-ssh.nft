@@ -1,0 +1,12 @@
+# Only filter incoming SSH on this desktop. Replace this table atomically.
+destroy table inet desktop_ssh
+table inet desktop_ssh {
+    chain input {
+        type filter hook input priority -10; policy accept;
+
+        tcp dport 22 iifname "lo" counter accept
+        tcp dport 22 iifname "nebula0" ip saddr 10.77.77.3 ip daddr 10.77.77.2 counter accept
+        tcp dport 22 iifname "enp9s0" ip saddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 } counter accept
+        tcp dport 22 counter drop
+    }
+}
