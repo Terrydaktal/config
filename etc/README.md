@@ -15,8 +15,10 @@ etc/
 |-- modprobe.d/cfg80211-regdom.conf
 |-- mkinitcpio.conf.d/20-wireless-regdb.conf
 |-- modules-load.d/uinput.conf
+|-- nftables.d/desktop-input.nft        CachyOS inbound firewall
 |-- pacman.conf                         Package hold and CachyOS repositories
 |-- ssh/sshd_config.d/99-security.conf
+|-- systemd/system/desktop-input-firewall.service
 |-- systemd/system/nvidia-power-limit.service
 |-- udev/kwin-monitor-change-reinit
 |-- udev/rules.d/
@@ -49,6 +51,34 @@ Review machine paths, UID, hardware limits, network access, and existing live
 files before provisioning. The full bootstrap has privileged effects beyond
 these files, including package installation and DKMS verification. User-service
 definitions belong in [`../systemd/user`](../systemd/README.md), not here.
+
+## Desktop inbound firewall
+
+On CachyOS, [desktop-input-firewall.service](systemd/system/desktop-input-firewall.service)
+loads [desktop-input.nft](nftables.d/desktop-input.nft) before networking.
+These two files are deployed separately from bootstrap at the matching paths
+under `/etc`. The desktop uses this service with UFW and the distribution's
+stock nftables service disabled.
+
+The `inet desktop_input` table handles host input only. Loopback, replies and
+traffic permitted by Nebula on `nebula0` pass this filter. The separate
+[SSH](ssh/README.md), application and VM filters can still block a connection.
+The policy drops other unsolicited traffic, including traffic from `tailscale0`,
+except for the following.
+
+- Ethernet and Wi-Fi allow Nebula transport on IPv4 UDP 4242, MeshCentral on
+  TCP 34566, address configuration, ICMP diagnostics and multicast discovery.
+- Ethernet also allows emergency SSH from RFC 1918 source addresses.
+- The default libvirt bridge allows guest DHCP and DNS to the bridge resolver.
+
+Review the interface names, bridge address and MeshCentral exception on any
+new machine. For changes, update the installed copy, check it with
+`nft -c -f /etc/nftables.d/desktop-input.nft` and run
+`systemctl reload desktop-input-firewall.service` as root. Check the rules
+and counters with `nft list table inet desktop_input`. Reloading replaces only
+this table and resets its counters. Stopping the service leaves the rules in
+place. To roll back only this policy, disable the service and remove only
+`inet desktop_input` with `nft destroy table inet desktop_input`.
 
 ## Pacman Snapshot
 

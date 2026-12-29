@@ -1,0 +1,49 @@
+# CachyOS host input only. Leave application, VM, forwarding and NAT rules intact.
+destroy table inet desktop_input
+table inet desktop_input {
+    set private_v4 {
+        type ipv4_addr
+        flags interval
+        elements = { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 }
+    }
+
+    chain input {
+        type filter hook input priority filter + 10; policy drop;
+
+        iifname "lo" counter accept
+        ct state { established, related } counter accept
+
+        # Nebula has already authenticated the peer and applied its inbound rules.
+        # Earlier service-specific drops (including SSH) still take precedence.
+        iifname "nebula0" counter accept
+
+        # The only host services required by guests on the default libvirt bridge.
+        iifname "virbr0" udp sport 68 udp dport 67 counter accept
+        iifname "virbr0" ip daddr 192.168.122.1 meta l4proto { tcp, udp } th dport 53 counter accept
+
+        iifname "enp9s0" ip saddr @private_v4 tcp dport 22 counter accept
+        iifname { "enp9s0", "wlan0" } jump physical
+        counter drop
+    }
+
+    chain physical {
+        # Nebula's IPv4 transport and the existing MeshCentral agent/web endpoint.
+        meta nfproto ipv4 udp dport 4242 counter accept
+        tcp dport 34566 counter accept
+
+        meta nfproto ipv4 udp sport 67 udp dport 68 counter accept
+        meta nfproto ipv6 udp sport 547 udp dport 546 counter accept
+
+        # Path MTU discovery, diagnostics and local jumbo-frame probes.
+        icmp type { destination-unreachable, time-exceeded, parameter-problem } counter accept
+        ip saddr @private_v4 icmp type echo-request counter accept
+        icmpv6 type { destination-unreachable, packet-too-big, time-exceeded, parameter-problem, echo-request } counter accept
+        ip6 hoplimit 255 icmpv6 type { nd-router-solicit, nd-router-advert, nd-neighbor-solicit, nd-neighbor-advert } counter accept
+
+        # Multicast membership and local service discovery, including wireless ADB.
+        ip ttl 1 ip protocol igmp counter accept
+        ip6 hoplimit 1 icmpv6 type { 130, 131, 132, 143 } counter accept
+        ip daddr 224.0.0.251 udp dport 5353 counter accept
+        ip6 daddr ff02::fb udp dport 5353 counter accept
+    }
+}
