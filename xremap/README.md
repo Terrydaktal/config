@@ -107,6 +107,7 @@ key is consumed instead of being forwarded to the application.
 | Mouse-originated Meta+grave, Ctrl+grave or Ctrl+Meta+grave | Invoke KWin's `ToggleDesktopDepthPreview` action through D-Bus. No synthetic keyboard shortcut is sent. |
 | Mouse Meta held + keyboard Escape | Undo the last move or resize via KWin's `UndoLastWindowResize` action. |
 | Mouse Meta held + Alt+Escape | Redo a move or resize via KWin's `RedoLastWindowResize` action. |
+| Numpad `*` or `/` (`KEY_KPASTERISK` or `KEY_KPSLASH`) | Run `~/Dev/dictation/rambler/toggle.sh --cancel` to discard active Whisper or Rambler dictation without pasting. Idle presses do nothing. |
 | Meta+5 | Run `chrome/activate-or-launch-chrome.sh` to launch Chrome, activate it or cycle its existing windows. |
 | Ctrl+1-9 | Run `kwin/launch-taskbar-app.sh N` to launch the Nth pinned taskbar app, preferring its new-window action. |
 | Ctrl+Meta+1-3 or Ctrl+Meta+5-9 | Run `kwin/launch-taskbar-app.sh N` for the corresponding pinned application. |

@@ -64,8 +64,11 @@ class MouseShortcutTests(unittest.TestCase):
 
     def test_other_shared_shortcuts_are_unchanged(self):
         expected = {key: LAUNCHER for key in LAUNCHER_KEYS}
+        cancel = {"launch": [SCOPED_LAUNCH, "/home/lewis/Dev/dictation/rambler/toggle.sh", "--cancel"]}
         expected.update({
             "KEY_KPENTER": "KEY_MUTE",
+            "KEY_KPASTERISK": cancel,
+            "KEY_KPSLASH": cancel,
             "C-w": None,
             "C-Shift-Up": "F24",
             "C-Shift-Super-Up": "F24",

@@ -40,6 +40,10 @@ keymap:
     exact_match: true
     remap:
       KEY_KPENTER: KEY_MUTE
+      KEY_KPASTERISK:
+        launch: ["/home/lewis/Dev/config/xremap/xremap-launch-scoped", "/home/lewis/Dev/dictation/rambler/toggle.sh", "--cancel"]
+      KEY_KPSLASH:
+        launch: ["/home/lewis/Dev/config/xremap/xremap-launch-scoped", "/home/lewis/Dev/dictation/rambler/toggle.sh", "--cancel"]
       C-w: null
       Super-grave:
         launch: ["/home/lewis/Dev/config/xremap/xremap-launch-scoped", "/home/lewis/.local/bin/applicationlauncher"]
