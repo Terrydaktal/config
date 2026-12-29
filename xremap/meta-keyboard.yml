@@ -28,12 +28,14 @@ keymap:
         launch: ["/usr/bin/qdbus6", "org.kde.kglobalaccel", "/component/kwin", "org.kde.kglobalaccel.Component.invokeShortcut", "ToggleDesktopDepthPreview"]
       C-Super-grave:
         launch: ["/usr/bin/qdbus6", "org.kde.kglobalaccel", "/component/kwin", "org.kde.kglobalaccel.Component.invokeShortcut", "ToggleDesktopDepthPreview"]
-  - name: Undo the focused window's last resize
+  - name: Undo or redo the focused window's last resize
     mode: mouse-meta
     exact_match: true
     remap:
       Super-Esc:
         launch: ["/usr/bin/qdbus6", "org.kde.kglobalaccel", "/component/kwin", "org.kde.kglobalaccel.Component.invokeShortcut", "UndoLastWindowResize"]
+      Super-Alt-Esc:
+        launch: ["/usr/bin/qdbus6", "org.kde.kglobalaccel", "/component/kwin", "org.kde.kglobalaccel.Component.invokeShortcut", "RedoLastWindowResize"]
   - name: Handle normalized launcher shortcuts
     exact_match: true
     remap:

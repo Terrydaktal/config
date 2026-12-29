@@ -3,7 +3,7 @@
   "KPlugin": {
     "Id": "undo-window-resize",
     "Name": "Undo Last Window Resize",
-    "Description": "Restore the active window's frame from before its last manual resize.",
+    "Description": "Undo and redo the active window's last five manual moves and resizes.",
     "Version": "1.0.0",
     "License": "MIT"
   },

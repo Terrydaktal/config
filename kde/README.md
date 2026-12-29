@@ -21,7 +21,7 @@ kde/
 |-- mimeapps.list
 |-- kwin/effects/desktop-depth-preview/ Native effect source and tests
 |-- kwin/scripts/copyq-window-toggle/   KWin script and metadata
-|-- kwin/scripts/undo-window-resize/    Per-window manual resize undo
+|-- kwin/scripts/undo-window-resize/    Per-window move and resize undo and redo
 `-- README.md
 ```
 
@@ -80,9 +80,9 @@ is built and installed with `--with-depth-preview`; the user loader service can 
 the checkout. The applicationlauncher and dictation plugins referenced in
 `kwinrc` belong to their own projects and are not implemented here.
 
-Bootstrap links [Undo Last Window Resize](kwin/scripts/undo-window-resize/README.md)
-into the per-user KWin scripts directory. Mouse Meta + keyboard Escape invokes
-it via xremap; the KWin action has no separate keyboard binding by default.
+Bootstrap links the [window placement script](kwin/scripts/undo-window-resize/README.md)
+into the per-user KWin scripts directory. Mouse Meta + keyboard Escape undoes
+a move or resize; add Alt to redo. Each window remembers five steps.
 
 Numbered app launching is documented in [kwin](../kwin/README.md).
 Monitor-change and lock/brightness recovery are documented in

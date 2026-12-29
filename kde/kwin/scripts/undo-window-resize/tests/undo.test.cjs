@@ -11,7 +11,15 @@ function signal() {
 const original = {x: 100, y: 120, width: 300, height: 200};
 const larger = {x: 75, y: 95, width: 325, height: 225};
 function window(id) {
-    return {internalId: id, pid: 100, frameGeometry: {...original}, resizeable: true, maximizeMode: 0,
+    let frame = {...original};
+    return {internalId: id, pid: 100, resizeable: true, maximizeMode: 0,
+        frameGeometryChanged: signal(),
+        get frameGeometry() { return frame; },
+        set frameGeometry(next) {
+            const previous = frame;
+            frame = next;
+            this.frameGeometryChanged.emit(previous);
+        },
         interactiveMoveResizeStarted: signal(), interactiveMoveResizeStepped: signal(),
         interactiveMoveResizeFinished: signal()};
 }
@@ -37,7 +45,7 @@ function fixture() {
             else result = JSON.parse(args[1]).ok;
         }
     });
-    return {ws, first, undo: actions.UndoLastWindowResize, handoff(value) {
+    return {ws, first, undo: actions.UndoLastWindowResize, redo: actions.RedoLastWindowResize, handoff(value) {
         request = value;
         actions.ApplicationLauncherResizeHistory();
         return result;
@@ -46,11 +54,12 @@ function fixture() {
 
 function drag(w, geometry, cancel = false) {
     const before = w.frameGeometry;
-    w.resize = true;
+    const kind = geometry.width === before.width && geometry.height === before.height ? "move" : "resize";
+    w[kind] = true;
     w.interactiveMoveResizeStarted.emit();
     w.interactiveMoveResizeStepped.emit(geometry);
     w.frameGeometry = geometry;
-    w.resize = false;
+    w[kind] = false;
     w.interactiveMoveResizeFinished.emit();
     if (cancel) w.frameGeometry = before; // Wayland may acknowledge Escape after finish.
 }
@@ -74,10 +83,10 @@ test("undo walks backwards independently for each window", () => {
     assert.deepEqual({...first.frameGeometry}, original);
 });
 
-test("only the five most recent resizes are undoable", () => {
-    const {first, undo} = fixture();
+test("undo and redo share the last five moves and resizes", () => {
+    const {first, undo, redo} = fixture();
     const frames = Array.from({length: 8}, (_, i) => ({
-        x: original.x - i, y: original.y - i, width: original.width + i,
+        x: original.x - i, y: original.y - i, width: original.width + Math.floor(i / 2),
         height: original.height + i
     }));
     for (const frame of frames.slice(1)) {
@@ -89,6 +98,46 @@ test("only the five most recent resizes are undoable", () => {
     }
     undo();
     assert.deepEqual({...first.frameGeometry}, frames[2]);
+    for (const frame of frames.slice(3)) {
+        redo();
+        assert.deepEqual({...first.frameGeometry}, frame);
+    }
+    redo();
+    assert.deepEqual({...first.frameGeometry}, frames[7]);
+    undo();
+    assert.deepEqual({...first.frameGeometry}, frames[6]);
+});
+
+test("redo is per window and only a committed resize replaces its branch", () => {
+    const {ws, first, undo, redo} = fixture();
+    drag(first, larger);
+    undo();
+    const second = window("2");
+    ws.windowAdded.emit(second);
+    ws.activeWindow = second;
+    redo();
+    assert.deepEqual(second.frameGeometry, original);
+    ws.activeWindow = first;
+    const alternate = {...larger, width: 600};
+    drag(first, alternate, true);
+    redo();
+    assert.deepEqual({...first.frameGeometry}, larger);
+    undo();
+    drag(first, alternate);
+    redo();
+    assert.deepEqual({...first.frameGeometry}, alternate);
+    undo();
+    assert.deepEqual({...first.frameGeometry}, original);
+    redo();
+    assert.deepEqual({...first.frameGeometry}, alternate);
+});
+
+test("redo skips a resize on a disconnected monitor", () => {
+    const {first, undo, redo} = fixture();
+    drag(first, {...larger, x: 1500});
+    undo();
+    redo();
+    assert.deepEqual({...first.frameGeometry}, original);
 });
 
 test("undo skips rectangles on a disconnected monitor", () => {
@@ -99,16 +148,109 @@ test("undo skips rectangles on a disconnected monitor", () => {
     assert.deepEqual({...first.frameGeometry}, original);
 });
 
-test("idle clicks, cancelled resizes, and moves preserve the preceding undo", () => {
+test("idle clicks, cancelled gestures, and noninteractive moves preserve the preceding undo", () => {
     const {first, undo} = fixture();
     drag(first, larger);
     drag(first, {...larger});
     drag(first, {...larger, height: 320}, true);
-    first.interactiveMoveResizeStarted.emit();
+    drag(first, {...larger, x: 400}, true);
     first.frameGeometry = {...larger, x: 400};
-    first.interactiveMoveResizeFinished.emit();
     undo();
     assert.deepEqual({...first.frameGeometry}, original);
+});
+
+test("a resize acknowledged after finish still counts once", () => {
+    const {first, undo, redo} = fixture();
+    first.resize = true;
+    first.interactiveMoveResizeStarted.emit();
+    first.interactiveMoveResizeStepped.emit(larger);
+    first.resize = false;
+    first.interactiveMoveResizeFinished.emit();
+    first.frameGeometry = larger;
+    undo();
+    assert.deepEqual({...first.frameGeometry}, original);
+    redo();
+    assert.deepEqual({...first.frameGeometry}, larger);
+});
+
+test("one move with many steps has one undo, including on a fixed-size window", () => {
+    const {first, undo, redo, handoff} = fixture();
+    first.resizeable = false;
+    first.move = true;
+    first.interactiveMoveResizeStarted.emit();
+    for (const x of [200, 300, 400]) {
+        first.frameGeometry = {...original, x};
+        first.interactiveMoveResizeStepped.emit(first.frameGeometry);
+    }
+    const capture = {action: "capture", id: first.internalId, pid: first.pid};
+    assert.deepEqual(handoff(capture).history, []);
+    undo();
+    assert.equal(first.frameGeometry.x, 400);
+    first.move = false;
+    first.interactiveMoveResizeFinished.emit();
+    assert.deepEqual(handoff(capture).history, [original]);
+    undo();
+    assert.deepEqual({...first.frameGeometry}, original);
+    redo();
+    assert.deepEqual({...first.frameGeometry}, {...original, x: 400});
+});
+
+test("a completed move replaces redo, but a cancelled move does not", () => {
+    const {first, undo, redo, handoff} = fixture();
+    drag(first, larger);
+    undo();
+    const capture = {action: "capture", id: first.internalId, pid: first.pid};
+    drag(first, {...original, y: 200}, true);
+    assert.deepEqual(handoff(capture).redo, [larger]);
+    drag(first, {...original, y: 250});
+    assert.deepEqual(handoff(capture), {history: [original], redo: []});
+    redo();
+    assert.equal(first.frameGeometry.y, 250);
+    undo();
+    assert.deepEqual({...first.frameGeometry}, original);
+});
+
+test("update in place preserves mixed undo and redo, including a redo-only branch", () => {
+    for (const redoOnly of [false, true]) {
+        const {ws, first, undo, redo, handoff} = fixture();
+        const moved = {...original, y: 300};
+        drag(first, moved);
+        drag(first, larger);
+        undo();
+        if (redoOnly) undo();
+        const saved = handoff({action: "capture", id: first.internalId, pid: first.pid});
+        ws.windowRemoved.emit(first);
+        const next = window("2");
+        next.frameGeometry = {...first.frameGeometry};
+        ws.windowAdded.emit(next);
+        ws.activeWindow = next;
+        const apply = {action: "apply", id: next.internalId, pid: next.pid, source: first.internalId, ...saved};
+        assert.equal(handoff({...apply, redo: Array(6).fill(original)}).invalid, true);
+        assert.equal(handoff({...apply, redo: [{...original, width: -1}]}).invalid, true);
+        assert.equal(handoff(apply).applied, true);
+        if (!redoOnly) undo();
+        assert.deepEqual({...next.frameGeometry}, original);
+        assert.equal(handoff(apply).applied, true);
+        redo();
+        assert.deepEqual({...next.frameGeometry}, moved);
+        redo();
+        assert.deepEqual({...next.frameGeometry}, larger);
+    }
+});
+
+test("moving the replacement before handoff invalidates the transferred redo", () => {
+    const {first, undo, redo, handoff} = fixture();
+    const moved = {...original, x: 500};
+    drag(first, moved);
+    const result = handoff({action: "apply", id: first.internalId, pid: first.pid,
+        source: "old", history: [larger], redo: [{...original, y: 50}]});
+    assert.equal(result.applied, true);
+    redo();
+    assert.deepEqual({...first.frameGeometry}, moved);
+    undo();
+    assert.deepEqual({...first.frameGeometry}, original);
+    undo();
+    assert.deepEqual({...first.frameGeometry}, larger);
 });
 
 test("a pending resize survives handoff by exact ID without changing either frame", () => {

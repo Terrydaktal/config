@@ -82,7 +82,7 @@ Combining input state does not prevent device-specific mappings:
 
 - A mouse-only `modmap` hook records when its left Meta is down, forwarding the
   original press and release. Only in that mode does keyboard Escape with Meta
-  invoke resize undo. Keyboard Meta+Escape still reaches KDE System Monitor.
+  undo a move or resize, or redo with Alt. Keyboard Meta+Escape still reaches KDE System Monitor.
 
 The keymap rules use `exact_match: true`: extra held modifiers do not automatically match
 a less-specific shortcut. The virtual keyboard output is a single device; it does
@@ -99,13 +99,14 @@ different key through `xremap normalized keyboard`.
 
 These mappings run commands using YAML `launch:` actions. **They do not translate
 the combination into a replacement key on the virtual keyboard.** The triggering
-number or backtick key is consumed instead of being forwarded to the application.
+key is consumed instead of being forwarded to the application.
 
 | Input | Command Action |
 |---|---|
 | Keyboard Meta+grave, Ctrl+grave or Ctrl+Meta+grave | Launch `~/.local/bin/applicationlauncher` through `xremap-launch-scoped`. |
 | Mouse-originated Meta+grave, Ctrl+grave or Ctrl+Meta+grave | Invoke KWin's `ToggleDesktopDepthPreview` action through D-Bus. No synthetic keyboard shortcut is sent. |
-| Mouse Meta held + keyboard Escape | Invoke KWin's `UndoLastWindowResize` action through D-Bus. |
+| Mouse Meta held + keyboard Escape | Undo the last move or resize via KWin's `UndoLastWindowResize` action. |
+| Mouse Meta held + Alt+Escape | Redo a move or resize via KWin's `RedoLastWindowResize` action. |
 | Meta+5 | Run `chrome/activate-or-launch-chrome.sh` to launch Chrome, activate it or cycle its existing windows. |
 | Ctrl+1-9 | Run `kwin/launch-taskbar-app.sh N` to launch the Nth pinned taskbar app, preferring its new-window action. |
 | Ctrl+Meta+1-3 or Ctrl+Meta+5-9 | Run `kwin/launch-taskbar-app.sh N` for the corresponding pinned application. |

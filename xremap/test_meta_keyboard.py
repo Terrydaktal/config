@@ -37,14 +37,16 @@ class MouseShortcutTests(unittest.TestCase):
         self.assertEqual(self.maps[0]["device"], {"only": MOUSE})
         self.assertNotIn("device", self.maps[-1])
 
-    def test_mouse_meta_escape_only_undoes_resize_in_mouse_mode(self):
-        expected = dict(DEPTH_PREVIEW)
-        expected["launch"] = [*expected["launch"][:-1], "UndoLastWindowResize"]
+    def test_resize_actions_are_exact_and_only_in_mouse_mode(self):
+        invoke = DEPTH_PREVIEW["launch"][:-1]
         rule = self.maps[1]
         self.assertEqual(rule["mode"], "mouse-meta")
         self.assertTrue(rule["exact_match"])
         self.assertNotIn("device", rule)  # Escape is pressed on the keyboard.
-        self.assertEqual(rule["remap"], {"Super-Esc": expected})
+        self.assertEqual(rule["remap"], {
+            "Super-Esc": {"launch": [*invoke, "UndoLastWindowResize"]},
+            "Super-Alt-Esc": {"launch": [*invoke, "RedoLastWindowResize"]},
+        })
 
     def test_override_is_limited_to_exact_launcher_combinations(self):
         self.assertTrue(self.maps[0].get("exact_match"))

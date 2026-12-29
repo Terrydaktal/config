@@ -2,26 +2,31 @@ const windows = new Map();
 const historyLimit = 5;
 
 function floating(window) {
-    return window.resizeable && !window.specialWindow && !window.fullScreen &&
+    return !window.specialWindow && !window.fullScreen &&
         window.maximizeMode === 0 && !window.tile;
 }
 
-function differentSize(a, b) {
-    return a.width !== b.width || a.height !== b.height;
+function differentFrame(a, b) {
+    return a.x !== b.x || a.y !== b.y || a.width !== b.width || a.height !== b.height;
 }
 
 function rectangle(g) {
     return {x: g.x, y: g.y, width: g.width, height: g.height};
 }
 
-function recordResize(state, current) {
-    // Wayland can apply the final (or Escape-cancelled) size after the finish
+function remember(stack, frame) {
+    stack.push(rectangle(frame));
+    if (stack.length > historyLimit) {
+        stack.shift();
+    }
+}
+
+function recordGesture(state, current) {
+    // Wayland can apply the final (or Escape-cancelled) frame after the finish
     // signal. Compare against the settled frame when the history is needed.
-    if (state.pending && differentSize(state.pending, current)) {
-        state.history.push(state.pending);
-        if (state.history.length > historyLimit) {
-            state.history.shift();
-        }
+    if (state.pending && differentFrame(state.pending, current)) {
+        remember(state.history, state.pending);
+        state.redo.length = 0;
     }
     state.pending = null;
 }
@@ -39,23 +44,34 @@ function watch(window) {
     if (window.specialWindow || windows.has(id)) {
         return;
     }
-    const state = {start: null, pending: null, history: []};
+    const state = {start: null, resized: false, pending: null, history: [], redo: []};
     windows.set(id, state);
     window.interactiveMoveResizeStarted.connect(function () {
-        if (window.resize && floating(window)) {
+        if ((window.move || window.resize) && floating(window)) {
             const g = window.frameGeometry;
-            recordResize(state, g);
+            recordGesture(state, g);
             state.start = rectangle(g);
+            state.resized = false;
         }
     });
     window.interactiveMoveResizeStepped.connect(function (g) {
-        if (state.start && differentSize(state.start, g)) {
-            state.pending = state.start;
-            state.start = null;
+        if (state.start && window.resize) {
+            state.resized = g.width !== state.start.width || g.height !== state.start.height;
         }
     });
     window.interactiveMoveResizeFinished.connect(function () {
+        if (state.start && floating(window) &&
+                (state.resized || differentFrame(state.start, window.frameGeometry))) {
+            state.pending = state.start;
+        }
         state.start = null;
+    });
+    window.frameGeometryChanged.connect(function () {
+        // A late Escape acknowledgement must not become a move if the app
+        // subsequently changes its own position before the next shortcut.
+        if (state.pending && !differentFrame(state.pending, window.frameGeometry)) {
+            state.pending = null;
+        }
     });
 }
 
@@ -65,7 +81,11 @@ workspace.windowRemoved.connect(function (window) {
 });
 workspace.windowList().forEach(watch);
 
-function resizeHistory(request) {
+function validFrame(g) {
+    return g && [g.x, g.y, g.width, g.height].every(Number.isFinite) && g.width > 0 && g.height > 0;
+}
+
+function geometryHistory(request) {
     const window = workspace.windowList().find(function (candidate) {
         return String(candidate.internalId) === request.id && candidate.pid === request.pid;
     });
@@ -74,23 +94,27 @@ function resizeHistory(request) {
         return {missing: true};
     }
     if (request.action === "capture") {
-        // Include a settled pending resize without changing the original's stack.
-        const history = state.history.slice();
-        if (!window.resize && state.pending && differentSize(state.pending, window.frameGeometry)) {
-            history.push(state.pending);
+        // Snapshot a settled gesture without consuming the original window's history.
+        const snapshot = {pending: state.pending, history: state.history.slice(), redo: state.redo.slice()};
+        if (!window.move && !window.resize) {
+            recordGesture(snapshot, window.frameGeometry);
         }
-        return {history: history.slice(-historyLimit)};
+        return {history: snapshot.history, redo: snapshot.redo};
     }
-    if (request.action !== "apply" || request.source === request.id ||
-            !Array.isArray(request.history) || request.history.length > historyLimit ||
-            !request.history.every(function (g) {
-                return g && [g.x, g.y, g.width, g.height].every(Number.isFinite) && g.width > 0 && g.height > 0;
-            })) {
+    const redo = request.redo === undefined ? [] : request.redo;
+    if (request.action !== "apply" || !request.source || request.source === request.id ||
+            !Array.isArray(request.history) || !Array.isArray(redo) ||
+            request.history.length + redo.length > historyLimit ||
+            !request.history.every(validFrame) || !redo.every(validFrame)) {
         return {invalid: true};
     }
     if (!state.transferredFrom) {
-        // The replacement might already have been resized by the user.
-        state.history = request.history.map(rectangle).concat(state.history).slice(-historyLimit);
+        // A gesture on the replacement takes precedence over the old redo branch.
+        if (!state.history.length && !state.redo.length) {
+            state.redo = redo.map(rectangle);
+        }
+        const available = historyLimit - state.redo.length;
+        state.history = available ? request.history.map(rectangle).concat(state.history).slice(-available) : [];
         state.transferredFrom = request.source;
     }
     return {applied: state.transferredFrom === request.source};
@@ -104,11 +128,11 @@ registerShortcut("ApplicationLauncherResizeHistory", "Application Launcher resiz
     const iface = "com.terrydaktal.ApplicationLauncher.Placement1";
     callDBus(service, path, iface, "GetResizeUndoRequest", function (payload) {
         const request = JSON.parse(payload);
-        callDBus(request.reply, path, iface, "Result", request.nonce, JSON.stringify({ok: resizeHistory(request)}));
+        callDBus(request.reply, path, iface, "Result", request.nonce, JSON.stringify({ok: geometryHistory(request)}));
     });
 });
 
-registerShortcut("UndoLastWindowResize", "Undo Last Window Resize", "", function () {
+function restoreGeometry(redo) {
     const window = workspace.activeWindow;
     if (!window || window.move || window.resize || !floating(window)) {
         return;
@@ -117,13 +141,23 @@ registerShortcut("UndoLastWindowResize", "Undo Last Window Resize", "", function
     if (!state) {
         return;
     }
-    recordResize(state, window.frameGeometry);
-    while (state.history.length) {
-        const target = state.history.pop();
+    recordGesture(state, window.frameGeometry);
+    const source = redo ? state.redo : state.history;
+    const destination = redo ? state.history : state.redo;
+    while (source.length) {
+        const target = source.pop();
         // A disconnected monitor must not block older, usable positions.
-        if (onScreen(target)) {
+        if (onScreen(target) && differentFrame(target, window.frameGeometry)) {
+            remember(destination, window.frameGeometry);
             window.frameGeometry = target;
             return;
         }
     }
+}
+
+registerShortcut("UndoLastWindowResize", "Undo Last Window Resize", "", function () {
+    restoreGeometry(false);
+});
+registerShortcut("RedoLastWindowResize", "Redo Last Window Resize", "", function () {
+    restoreGeometry(true);
 });
