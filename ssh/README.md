@@ -18,6 +18,14 @@ standard `~/.ssh/id_ed25519` identity, and `IdentitiesOnly yes`. It reads the
 managed host-key file in place at `~/Dev/config/ssh/known_hosts-managed`,
 alongside normal `~/.ssh/known_hosts`.
 
+`ssh flint` uses the desktop Ed25519 identity and logs in as root over the
+router's LAN. Its host-key pin lives in the private inventory at
+`~/.config/nebula-mesh/flint2/known_hosts`. Restore that file from a trusted
+backup before use. The alias precedes `Host *` so it uses the router-specific
+pin even if an older router used the same IP. SSH password login is disabled.
+Keep an authenticated session open and verify a second key login before
+rotating either key.
+
 Aliases `ai` and `windows` share an address but have distinct host-key aliases
 and pinned Ed25519 host keys. Their configuration requires strict host-key
 checking and does not automatically update those pins. Other server aliases

@@ -1,3 +1,12 @@
+Host flint
+    HostName 192.168.50.1
+    User root
+    UserKnownHostsFile ~/.config/nebula-mesh/flint2/known_hosts
+    StrictHostKeyChecking yes
+    UpdateHostKeys no
+    PreferredAuthentications publickey
+    ForwardAgent no
+
 Host *
     ServerAliveInterval 60
     ServerAliveCountMax 3
@@ -6,7 +15,7 @@ Host *
     UserKnownHostsFile ~/Dev/config/ssh/known_hosts-managed ~/.ssh/known_hosts
 
 Host ai
-    HostName 192.168.50.30
+    HostName 10.77.77.5
     Port 22
     User lewis
     HostKeyAlias ai
