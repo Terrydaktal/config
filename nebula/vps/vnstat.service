@@ -1,0 +1,14 @@
+[Unit]
+Description=vnStat bandwidth monitor for the public network interface
+
+[Service]
+Environment=TZ=Europe/London
+ExecStart=%h/.local/opt/vnstat/usr/sbin/vnstatd --nodaemon --noadd --config %h/.config/vnstat/vnstat.conf
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=yes
+UMask=0077
+
+[Install]
+WantedBy=default.target

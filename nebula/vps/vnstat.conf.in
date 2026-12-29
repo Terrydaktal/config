@@ -1,0 +1,14 @@
+DatabaseDir "${HOME}/.local/share/vnstat"
+PidFile "${HOME}/.local/share/vnstat/vnstat.pid"
+UpdateFileOwner 0
+UseLogging 0
+AlwaysAddNewInterfaces 0
+5MinuteHours 8760
+HourlyDays -1
+DailyDays -1
+MonthlyMonths -1
+YearlyYears -1
+TopDayEntries 20
+PollInterval 5
+UpdateInterval 20
+SaveInterval 5

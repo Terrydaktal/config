@@ -197,7 +197,7 @@ config/
 | `legacy/` | Inactive archived `tmux` and X11 `xbindkeys` configurations | No | [legacy/README.md](legacy/README.md) |
 | `mousepad/` | Exported Mousepad dconf preferences | Imported via `dconf load` | [mousepad/README.md](mousepad/README.md) |
 | `nano/` | `~/.nanorc` key overrides (`Ctrl+S/O/Z/U/W/H`) | Symlinked | [nano/README.md](nano/README.md) |
-| `nebula/` | Desktop, Android and relay templates | Requires the sibling `nebula-admin` project. Opt in with `--nebula-only` or `--with-nebula` | [nebula/README.md](nebula/README.md) |
+| `nebula/` | Desktop, Android, relay and vnStat templates | Requires the sibling `nebula-admin` project. Opt in with `--nebula-only` or `--with-nebula` | [nebula/README.md](nebula/README.md) |
 | `packages/` | Local ASRock fan driver, B650I PWM write verification patch, and DKMS verifier | Builds if missing or activation files are incomplete. Verifies on every bootstrap run. | [packages/README.md](packages/README.md) |
 | `pcmanfm/` | PCManFM and LibFM preferences | Symlinked | [pcmanfm/README.md](pcmanfm/README.md) |
 | `ssh/` | Client `config`, `authorized_keys`, and `known_hosts-managed` | Links the first two. SSH reads the managed host-key file in place. | [ssh/README.md](ssh/README.md) |

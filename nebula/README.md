@@ -23,10 +23,12 @@ config/
     ├── templates/peer.yml.in
     └── vps/
         ├── lighthouse.yml.in
-        └── nebula-lighthouse.service
+        ├── nebula-lighthouse.service
+        ├── vnstat.conf.in
+        └── vnstat.service
 ```
 
-- Restore `~/Dev/nebula-admin/` alongside `~/Dev/config/` before using either Nebula bootstrap option. The installer links `~/.local/bin/nebula-admin` to `~/Dev/nebula-admin/scripts/mesh.py`. Keep both directories in place. The software project includes the deployment helper, benchmark tools and tests.
+- Restore `~/Dev/nebula-admin/` alongside `~/Dev/config/` before using either Nebula bootstrap option. The installer links `~/.local/bin/nebula-admin` to `~/Dev/nebula-admin/scripts/mesh.py`. Keep both directories in place. The software project includes the deployment helper, reporting module, benchmark tools and tests.
 - The system unit reads `/etc/nebula/config.yml`. The expiry timer activates a separate user service daily around 09:00 local time. The relay unit runs a lighthouse with packet forwarding enabled and the tunnel interface disabled.
 
 ## Private inputs and recovery
@@ -100,6 +102,21 @@ The desktop template sets a base MTU of 1300, requests 4 MiB UDP read and write 
 For the privilege-separated worker, set `local_api.control.group` to `nebula` in each wired host's `/etc/nebula/config.yml`. The desktop template includes this setting. Preserve it in the AI host's private configuration too. The group must exist before the service starts. The mesh service provides a group-traversable runtime directory. Install `etc/systemd/system/nebula-jumbo.service.d/privsep.conf` at the matching path under `/etc` as root:root 0644. This gives the monitor access to the control socket so it can verify the active peer endpoint. Keep the group restricted because it also grants access to the node key.
 
 For recovery, restore `~/Dev/nebula-admin/scripts/jumbo.py` to `/usr/local/lib/nebula-mesh/jumbo.py`, the system unit to `/etc/systemd/system/nebula-jumbo.service`, and the matching host's private `jumbo.json` to `/etc/nebula/jumbo.json`. Use root ownership and permissions 0644 for the code and unit, 0600 for the host settings. Reload systemd, then enable and start the unit. Verify the peer and gateway routes with `ip route get`. Stopping the unit restores ordinary MTUs.
+
+## Bandwidth monitoring
+
+Run `nebula-admin usage` for this month or `nebula-admin usage --month 2026-12` for a specific month. The reporting module reads the interface names and relay aliases from the private inventory.
+
+Desktop Ethernet and Wi-Fi counts include the VPN packets they transport. Avoid adding the VPN rows to them. A VPS row covers the entire public interface, including SSH, hosted applications, lighthouse messages and relayed traffic. Direct peer transfers bypass the VPS. Consult the provider for billable usage and the billing cycle.
+
+The desktop needs vnStat 2 with both physical interfaces and `nebula0` registered. The report includes historical `tailscale0` usage for months that have a record. Keep the retired interface's database entries to retain that history. The relay collectors are independent of `nebula-admin deploy`. On a fresh Debian or Ubuntu relay with user lingering enabled, restore them separately.
+
+1. In an empty temporary directory on the relay, run `apt-get download vnstat`. Verify the package SHA256 against the matching version in `apt-cache show vnstat`. Extract the package with `dpkg-deb -x vnstat_*.deb "$HOME/.local/opt/vnstat"`. These user-owned binaries need manual updates when the distribution publishes a new version.
+2. Create `~/.local/bin`, `~/.local/share/vnstat`, `~/.config/vnstat` and `~/.config/systemd/user` if needed. Symlink `~/.local/bin/vnstat` to `~/.local/opt/vnstat/usr/bin/vnstat`. Render `vps/vnstat.conf.in` to `~/.config/vnstat/vnstat.conf`, replacing both `${HOME}` placeholders with the relay account's absolute home path. Symlink `~/.vnstatrc` to the rendered file.
+3. For a new database only, run `~/.local/opt/vnstat/usr/sbin/vnstatd --config ~/.vnstatrc --initdb`. Identify the public device with `ip -4 route show default` and register that device with `~/.local/bin/vnstat --add -i DEVICE`.
+4. Copy `vps/vnstat.service` to `~/.config/systemd/user/`. Run `systemctl --user daemon-reload` and `systemctl --user enable --now vnstat.service`. Check `~/.local/bin/vnstat --dbiflist` for exactly one interface. Preserve `~/.local/share/vnstat/vnstat.db` across upgrades.
+
+The collectors use London time and normally save every five minutes. They retain five-minute samples for 365 days, hourly through yearly records indefinitely and the 20 busiest days.
 
 ## Changing the policy
 
