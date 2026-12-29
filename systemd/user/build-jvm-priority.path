@@ -1,0 +1,8 @@
+[Unit]
+Description=Watch for new JVMs to identify build daemons
+
+[Path]
+PathChanged=/tmp/hsperfdata_%u
+
+[Install]
+WantedBy=default.target

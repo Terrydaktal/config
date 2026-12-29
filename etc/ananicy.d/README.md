@@ -32,3 +32,29 @@ sudo systemctl restart ananicy-cpp.service
 ```
 
 `bootstrap.sh` installs this rule set but does not restart the daemon.
+
+## Gradle and Kotlin
+
+The optional user units in `systemd/user/` watch HotSpot's
+`/tmp/hsperfdata_$USER` directory. When a JVM starts or exits, the
+helper checks the main class and updates the threads of Gradle daemons,
+Gradle workers and Kotlin compiler daemons. Other Java applications
+retain their existing settings. JVMs with performance data disabled or
+a different temporary directory may escape detection.
+
+From the repository root, install the user units separately with
+
+```sh
+mkdir -p ~/.local/libexec ~/.config/systemd/user
+ln -s "$PWD/systemd/user/build-jvm-priority.py" ~/.local/libexec/
+ln -s "$PWD/systemd/user/build-jvm-priority.path" ~/.config/systemd/user/
+ln -s "$PWD/systemd/user/build-jvm-priority.service" ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now build-jvm-priority.path
+systemctl --user start build-jvm-priority.service
+```
+
+The service runs with `~/.local/bin/uv` in offline mode. To stop the
+JVM policy, disable the path with
+`systemctl --user disable --now build-jvm-priority.path`. Existing
+processes retain their scheduling settings until changed or restarted.

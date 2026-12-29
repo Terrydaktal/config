@@ -1,0 +1,9 @@
+[Unit]
+Description=Apply build CPU and I/O settings to Gradle and Kotlin daemons
+
+[Service]
+Type=oneshot
+Environment=UV_CACHE_DIR=/data/.cache/uv
+ExecStart=%h/.local/bin/uv run --offline --no-project python -I %h/.local/libexec/build-jvm-priority.py
+TimeoutStartSec=10
+NoNewPrivileges=yes
