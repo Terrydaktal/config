@@ -3,7 +3,7 @@ Description=Check Nebula certificate expiry and notify the desktop user
 
 [Service]
 Type=oneshot
-ExecStart=%h/.local/bin/nebula-check-expiry --notify
+ExecStart=%h/.local/bin/nebula-admin expiry --notify
 UMask=0077
 NoNewPrivileges=true
 PrivateTmp=true

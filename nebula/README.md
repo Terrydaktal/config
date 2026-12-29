@@ -1,6 +1,6 @@
 # Personal Nebula mesh
 
-Run `nebula-status` to check the desktop, both relays and the expiry dates of the saved certificates. Run `install-nebula` to preview desktop changes. Only `--apply` writes an installation, deployment or revocation. The two bootstrap flags below apply the desktop installation immediately.
+Run `nebula-admin` to list the available commands. Use `nebula-admin status` to check the desktop, configured relays and lighthouses, and the expiry dates of the saved certificates. Run `nebula-admin install` to preview desktop changes. Only `--apply` writes an installation, deployment or revocation. The two bootstrap flags below apply the desktop installation immediately.
 
 ## Project structure
 
@@ -9,30 +9,23 @@ config/
 ├── bootstrap.sh
 ├── etc/
 │   ├── nebula/config.yml.in
-│   └── systemd/system/nebula-mesh.service
+│   └── systemd/system/
+│       └── nebula-mesh.service
 ├── systemd/user/
-│   ├── nebula-https.service
 │   ├── nebula-expiry.service
 │   └── nebula-expiry.timer
 └── nebula/
     ├── hosts.in
     ├── network.example.json
-    ├── https/Caddyfile.in
     ├── phone/phone.yml.in
     ├── templates/peer.yml.in
-    ├── vps/
-    │   ├── lighthouse.yml.in
-    │   └── nebula-lighthouse.service
-    ├── scripts/
-    │   ├── mesh.py
-    │   └── host.py
-    └── tests/test_mesh.py
+    └── vps/
+        ├── lighthouse.yml.in
+        └── nebula-lighthouse.service
 ```
 
-- `scripts/mesh.py` reads private settings and certificate metadata, renders the templates, coordinates checks and deployment, and prints results. The installer symlinks all commands below to this file under `~/.local/bin`. Keep the checkout in place.
-- `scripts/host.py` validates and installs files on one machine. The desktop uses the system Python with administrative privileges. Each relay runs the same helper as the SSH user. It receives the candidate configuration, unit and certificate hashes over SSH. The host reads its own key locally.
-- `tests/test_mesh.py` exercises configuration rendering, recovery safeguards, notifications and revocation with isolated fixtures. Its integration test uses disposable certificates.
-- The system unit reads `/etc/nebula/config.yml`. The HTTPS user unit runs Caddy with the rendered Caddyfile. The expiry timer activates a separate user service daily around 09:00 local time. The relay unit runs a lighthouse with packet forwarding enabled and the tunnel interface disabled.
+- Restore `~/Dev/nebula-admin/` alongside `~/Dev/config/` before using either Nebula bootstrap option. The installer links `~/.local/bin/nebula-admin` to `~/Dev/nebula-admin/scripts/mesh.py`. Keep both directories in place. The software project includes the deployment helper and tests.
+- The system unit reads `/etc/nebula/config.yml`. The expiry timer activates a separate user service daily around 09:00 local time. The relay unit runs a lighthouse with packet forwarding enabled and the tunnel interface disabled.
 
 ## Private inputs and recovery
 
@@ -47,10 +40,11 @@ These templates assume a Linux amd64 desktop with systemd, OpenSSH, sudo, iputil
    | `desktop/<DESKTOP>.crt` | Desktop certificate |
    | `london/<LONDON>.crt` | First relay certificate |
    | `deployment/<DALLAS>.crt` | Second relay certificate |
-   | `phone/<PHONE>-london.crt` | Current phone certificate |
+   | `phone/<PHONE>-flint.crt` | Current phone certificate after migration |
+   | `phone/<PHONE>-london.crt` | Prior phone certificate, used as current if the Flint certificate is absent |
    | `phone/<PHONE>.crt` | Legacy phone certificate, if issued |
 
-3. Provision `ca.crt`, `<name>.crt` and the matching `<name>.key` on each host. Use root-owned `/etc/nebula` on the desktop and `~/.config/nebula` on each relay. Protect keys with mode 0600. If credentials are lost, issue replacements with the existing CA and revoke the missing credentials. The installer never creates a CA, rotates keys or copies device keys between hosts.
+3. Provision `ca.crt`, `<name>.crt` and the matching `<name>.key` on each host. Use root-owned `/etc/nebula` on the desktop and `~/.config/nebula` on each relay. Use 0600 for owner-only keys. For the optional privilege-separated Linux service, follow `~/repos/nebula-privsep/README.md` before starting the service. Restore its two programs and service overrides separately. Use root:nebula 0750 for the system config directory and root:nebula 0640 for its active YAML, node key and certificates. Reserve the group for the service and wired monitor. If credentials are lost, issue replacements with the existing CA and revoke the missing credentials. The installer never creates a CA, rotates keys or copies device keys between hosts.
 4. Restore SSH authentication and verify each relay's host key independently. Set up lingering for the relay account and permit inbound UDP 4242 in the VPS and provider firewalls. Preserve your management SSH access. Deployment leaves those firewall policies alone.
 5. From `~/Dev/config`, run the dedicated bootstrap command. Use the combined flag only during a full workstation migration.
 
@@ -60,26 +54,26 @@ These templates assume a Linux amd64 desktop with systemd, OpenSSH, sudo, iputil
 ./bootstrap.sh --with-nebula
 ```
 
-The normal bootstrap skips Nebula. The dedicated stage verifies or downloads pinned [Nebula 1.12.0](https://github.com/slackhq/nebula/releases/tag/v1.12.0) and [Caddy 2.11.9](https://github.com/caddyserver/caddy/releases/tag/v2.11.9) binaries. It checks the archive and executable hashes, validates configurations, installs the root-owned desktop files, updates the managed section of `/etc/hosts`, enables the user services and checks connectivity. The release cache is `~/.local/share/nebula-mesh/releases`. An unexpected checksum stops installation. A preview requires provisioned binaries.
+The normal bootstrap skips Nebula. The dedicated stage verifies or downloads pinned [Nebula 1.12.0](https://github.com/slackhq/nebula/releases/tag/v1.12.0) binaries. It checks the archive and executable hashes, validates configurations, installs the root-owned desktop files, updates the managed section of `/etc/hosts`, enables the expiry timer and checks connectivity. The release cache is `~/.local/share/nebula-mesh/releases`. An unexpected checksum stops installation. A preview requires provisioned binaries.
 
 If both relays are being restored, the desktop's final ping check can fail until the relays are deployed. Run the following after their credentials and SSH access are ready.
 
 ```bash
-deploy-lighthouse both --apply
-nebula-status
+nebula-admin deploy both --apply
+nebula-admin status
 ```
 
-`deploy-lighthouse` accepts `london`, `dallas` or `both`. The shared template renders each relay's identity independently. Successful deployments update the desktop's saved copies under `london/` and `deployment/`. If a relay fails, inspect the output, correct the cause and retry. The desktop's HTTPS proxy forwards TCP 8443 to the application on loopback port 5174. Its site trust is separate from Nebula. After rebuilding Caddy, check the public root under `https/nebula-https-root.crt` against the active Caddy authority before trusting it on clients.
+`nebula-admin deploy` accepts `london`, `dallas` or `both`. The shared template renders each relay's identity independently. Successful deployments update the desktop's saved copies under `london/` and `deployment/`. If a relay fails, inspect the output, correct the cause and retry.
 
 ## Changing the policy
 
 Edit the tracked templates and private inventory. Preview and apply only the relevant target.
 
 ```bash
-install-nebula
-install-nebula --apply
-deploy-lighthouse london
-deploy-lighthouse london --apply
+nebula-admin install
+nebula-admin install --apply
+nebula-admin deploy london
+nebula-admin deploy london --apply
 ```
 
 The desktop allows all TCP and UDP ports plus ICMP from the certified phone name. This includes Mosh and any new TCP or UDP service listening on the desktop's mesh address or all interfaces, subject to the host firewall. Keep retired certificates with the same name on the blocklist. The phone permits ADB on TCP 5555 and ICMP from the desktop. Other inbound traffic is denied by the [Nebula firewall](https://nebula.defined.net/docs/config/firewall/). The service rules apply to mesh traffic only.
@@ -95,7 +89,7 @@ The output is a validated, mode-0600 YAML file containing a private key in the p
 ## Certificate maintenance and lost devices
 
 ```bash
-nebula-check-expiry
+nebula-admin expiry
 systemctl --user list-timers nebula-expiry.timer
 journalctl --user -u nebula-expiry.service -n 12
 ```
@@ -105,20 +99,20 @@ The timer checks the saved certificates, including the CA, and requests a deskto
 For a lost phone, preview the fingerprints and check all three managed hosts before applying the revocation.
 
 ```bash
-nebula-revoke phone
-nebula-revoke phone --apply
+nebula-admin revoke phone
+nebula-admin revoke phone --apply
 ```
 
-Use `legacy` for the old phone profile only. For a compromised relay use `london` or `dallas`. The utility skips the compromised relay itself. It adds the fingerprints to a private list, checks each remaining managed configuration, restarts the relevant services and verifies their active state and on-disk configuration. Each host can briefly disconnect. Failed hosts are reported and must be retried. The utility cannot remotely update an Android profile or an additional unmanaged peer. Apply the complete list to every remaining device and verify rejected access. Lighthouses do not distribute [certificate blocklists](https://nebula.defined.net/docs/config/pki/).
+Use `legacy` for the original phone certificate or `phone-london` for the previous London phone certificate after migration. The `phone` target includes all three when present. For a compromised relay use `london` or `dallas`. The utility skips the compromised relay itself. It adds the fingerprints to a private list, checks each remaining managed configuration, restarts the relevant services and verifies their active state and on-disk configuration. Each host can briefly disconnect. Failed hosts are reported and must be retried. The utility cannot remotely update an Android profile or an additional unmanaged peer. Apply the complete list to every remaining device and verify rejected access. Lighthouses do not distribute [certificate blocklists](https://nebula.defined.net/docs/config/pki/).
 
 ## Rollback and checks
 
 Changed files receive private sibling backups named `.<filename>.before-*`. Work from the last trusted template and reapply after checking the diff. Preserve current revocations during any rollback. If a live configuration differs from the last saved copy, reconcile it with the reviewed template before deploying. The tool refuses to silently replace an unexpected live configuration or drop a live blocklist entry.
 
-Keep private inputs, exported profiles, CA and host keys, Caddy data, certificates and backups outside Git. The example uses documentation addresses. Review new files before staging.
+Keep private inputs, exported profiles, CA and host keys, certificates and backups outside Git. The example uses documentation addresses. Review new files before staging.
 
 ```bash
-uv run --no-project --python /usr/bin/python3 python -B -m unittest discover -s nebula/tests -v
+uv run --no-project --python /usr/bin/python3 python -B -m unittest discover -s ../nebula-admin/tests -v
 shellcheck bootstrap.sh
 shfmt -d bootstrap.sh
 ```

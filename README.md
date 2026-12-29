@@ -120,7 +120,7 @@ config/
 ├── nano/                                       # Keybinding overrides (~/.nanorc)
 │   ├── README.md
 │   └── .nanorc
-├── nebula/                                     # Mesh templates, deployment and certificate checks
+├── nebula/                                     # Mesh templates, relay configuration and recovery guide
 ├── packages/                                   # Local Arch/CachyOS PKGBUILD definitions
 │   ├── README.md
 │   └── asrock-nct6683-dkms-git/                # DKMS recipe, B650I PWM retry patch, hook & verifier
@@ -142,7 +142,6 @@ config/
 │       ├── kde-refresh-powerdevil-after-lock
 │       ├── kde-refresh-powerdevil-after-lock.service
 │       ├── krfb-tunnel.service
-│       ├── nebula-https.service
 │       ├── nebula-expiry.service
 │       ├── nebula-expiry.timer
 │       ├── wayland-scroll-daemon.service
@@ -198,7 +197,7 @@ config/
 | `legacy/` | Inactive archived `tmux` and X11 `xbindkeys` configurations | No | [legacy/README.md](legacy/README.md) |
 | `mousepad/` | Exported Mousepad dconf preferences | Imported via `dconf load` | [mousepad/README.md](mousepad/README.md) |
 | `nano/` | `~/.nanorc` key overrides (`Ctrl+S/O/Z/U/W/H`) | Symlinked | [nano/README.md](nano/README.md) |
-| `nebula/` | Desktop, Android and relay templates, certificate expiry and revocation | Opt in with `--nebula-only` or `--with-nebula` | [nebula/README.md](nebula/README.md) |
+| `nebula/` | Desktop, Android and relay templates | Requires the sibling `nebula-admin` project. Opt in with `--nebula-only` or `--with-nebula` | [nebula/README.md](nebula/README.md) |
 | `packages/` | Local ASRock fan driver, B650I PWM write verification patch, and DKMS verifier | Builds if missing or activation files are incomplete. Verifies on every bootstrap run. | [packages/README.md](packages/README.md) |
 | `pcmanfm/` | PCManFM and LibFM preferences | Symlinked | [pcmanfm/README.md](pcmanfm/README.md) |
 | `ssh/` | Client `config`, `authorized_keys`, and `known_hosts-managed` | Links the first two. SSH reads the managed host-key file in place. | [ssh/README.md](ssh/README.md) |

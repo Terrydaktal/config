@@ -4,7 +4,7 @@ User-session service units and the PowerDevil helper. Machine-wide units are
 kept under [`../etc/systemd/system`](../etc/README.md), matching their distinct
 installation scope.
 
-The [optional Nebula installer](../nebula/README.md) copies `nebula-https.service`, `nebula-expiry.service` and `nebula-expiry.timer` to the user unit directory. The timer runs the certificate check once a day.
+The [optional Nebula installer](../nebula/README.md) copies `nebula-expiry.service` and `nebula-expiry.timer` to the user unit directory. The timer runs the certificate check once a day.
 
 ```text
 systemd/

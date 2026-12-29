@@ -50,7 +50,8 @@ OPTIONS
         managed-target is the default and creates no outgoing private key.
         peer-workstation generates ~/.ssh/id_ed25519 when no client key exists.
     --with-nebula
-        Restore Nebula after the workstation. Requires existing credentials.
+        Restore Nebula after the workstation. Both Nebula modes require
+        existing credentials and the sibling nebula-admin project.
     --nebula-only
         Restore just the desktop mesh and expiry timer, skipping all other stages.
     -h, --help
@@ -164,11 +165,15 @@ run() {
 	fi
 }
 
+nebula_admin="${REPO_DIR%/*}/nebula-admin/scripts/mesh.py"
+if [[ $nebula_mode != off && ! -x $nebula_admin ]]; then
+	fail "restore the nebula-admin project alongside config (missing $nebula_admin)"
+fi
 if [[ $nebula_mode == --nebula-only ]]; then
 	if $role_given || $network || $firewall || $depth_preview; then
 		fail '--nebula-only cannot be combined with workstation options'
 	fi
-	run "$REPO_DIR/nebula/scripts/mesh.py" install --apply
+	run "$nebula_admin" install --apply
 	exit 0
 fi
 
@@ -736,6 +741,6 @@ done
 
 if $apply; then configure_system; fi
 if [[ $nebula_mode == --with-nebula ]]; then
-	run "$REPO_DIR/nebula/scripts/mesh.py" install --apply
+	run "$nebula_admin" install --apply
 fi
 echo "Finished (SSH role: $ssh_machine_role)."

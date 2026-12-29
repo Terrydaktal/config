@@ -37,8 +37,10 @@ echo "$*" >>"$HOME/actions"
 EOF
 printf '#!/bin/bash\necho dconf >>"$HOME/actions"\n' >bin/dconf
 printf '#!/bin/bash\n[[ -e $HOME/xfconf-running ]]\n' >bin/pgrep
-printf '#!/bin/bash\necho "mesh $*" >>"$HOME/actions"\n' >"$root/nebula/scripts/mesh.py"
-chmod +x bin/{systemctl,dconf,pgrep} "$root/nebula/scripts/mesh.py"
+mesh="$home/Dev/nebula-admin/scripts/mesh.py"
+mkdir -p "${mesh%/*}"
+printf '#!/bin/bash\necho "mesh $*" >>"$HOME/actions"\n' >"$mesh"
+chmod +x bin/{systemctl,dconf,pgrep} "$mesh"
 run() {
 	env -i HOME="$home" PATH="$tmp/bin" LC_ALL=C bash "$root/bootstrap.sh" "$@" >"$tmp/log" 2>&1
 }
@@ -64,11 +66,17 @@ printf '[Profile0]\nPath=other\n[InstallABC]\nDefault=new profile\n' >"$ff/profi
 mkdir -p "$home/system/etc/modules-load.d"
 printf 'custom\n' >"$home/system/etc/modules-load.d/uinput.conf"
 
+chmod -x "$mesh"
+reject --nebula-only
+reject --with-nebula
+run --dry-run
+chmod +x "$mesh"
 snapshot >before
 run --dry-run --with-network --with-ufw --with-depth-preview --with-nebula
 grep -Fq '/etc/ufw/user.rules' log
 grep -Fq 'desktop-depth-preview.so' log
 run --dry-run --nebula-only
+grep -Fq 'nebula-admin/scripts/mesh.py install --apply' log
 run --capture --dry-run
 grep -Fq '.bashrc' log
 reject --capture --with-nebula
