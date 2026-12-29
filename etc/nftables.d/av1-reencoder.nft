@@ -1,0 +1,13 @@
+# Keep the AV1 re-encoder API on loopback and the desktop's Nebula address.
+# Replacing just this table leaves other firewall managers' rules intact.
+destroy table inet av1_reencoder
+table inet av1_reencoder {
+    chain input {
+        type filter hook input priority -10; policy accept;
+
+        tcp dport 8765 iifname "lo" ip daddr 127.0.0.0/8 counter accept
+        tcp dport 8765 iifname "lo" ip6 daddr ::1 counter accept
+        tcp dport 8765 iifname "nebula0" ip daddr 10.77.77.2 counter accept
+        tcp dport 8765 counter drop
+    }
+}
