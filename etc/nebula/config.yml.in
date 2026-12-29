@@ -3,10 +3,10 @@ pki:
   cert: /etc/nebula/${DESKTOP}.crt
   key: /etc/nebula/${DESKTOP}.key
 static_host_map:
-  "${LONDON_IP}": ["${LONDON_ADDR}:4242"]
+${LOCAL_HOST_MAP}  "${LONDON_IP}": ["${LONDON_ADDR}:4242"]
   "${DALLAS_IP}": ["${DALLAS_ADDR}:4242"]
 lighthouse:
-  hosts: ["${LONDON_IP}", "${DALLAS_IP}"]
+  hosts: ${LIGHTHOUSES}
   interval: 60
   local_allow_list:
     interfaces:
@@ -22,8 +22,8 @@ punchy:
   punch: true
   respond: true
 relay:
-  relays: ["${LONDON_IP}", "${DALLAS_IP}"]
-  use_relays: true
+  relays: ${RELAYS}
+${RELAY_PREFERENCE}  use_relays: true
 tun:
   dev: nebula0
 firewall:

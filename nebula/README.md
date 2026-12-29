@@ -65,6 +65,32 @@ nebula-admin status
 
 `nebula-admin deploy` accepts `london`, `dallas` or `both`. The shared template renders each relay's identity independently. Successful deployments update the desktop's saved copies under `london/` and `deployment/`. If a relay fails, inspect the output, correct the cause and retry.
 
+## Combined home lighthouse and relay
+
+Set `HOME_RELAY`, `HOME_RELAY_IP` and `HOME_RELAY_LAN` to the router's certificate name, Nebula IP and LAN address. Save one public certificate at `~/.config/nebula-mesh/<name>/<name>.crt`. The clients use this identity for both roles on UDP 4243. Keep the router's own lighthouse host list empty. Its configuration needs `lighthouse.am_lighthouse` and `relay.am_relay` enabled.
+
+The optional `HOME_RELAY_UPSTREAM_ADDR` adds an endpoint for the phone on upstream Wi-Fi. Set `HOME_RELAY_PUBLIC_ADDR` to a DNS hostname without a port to include it alongside the LAN address on managed computers, the phone and pending peers. A literal public IPv4 address is also supported for the phone and pending peers. Forward UDP 4243 to the router on the upstream gateway. A working dynamic DNS updater lets Nebula learn public address changes without redistributing the hostname.
+
+Add enrolled SSH aliases from `PEERS` to `SYNC_PEERS` to manage those computers with the desktop. Preview with `nebula-admin sync`, apply with `nebula-admin sync --apply` and check with `nebula-admin sync --status`. The phone template must be applied separately on Android. The deploy command covers the two VPS servers only.
+
+## Optional separate home lighthouse
+
+Set `HOME_LIGHTHOUSE`, `HOME_LIGHTHOUSE_IP` and `HOME_LIGHTHOUSE_LAN` to the certificate name, overlay IPv4 address and LAN IPv4 address of the local lighthouse. Store its public certificate at `~/.config/nebula-mesh/<name>/<name>.crt`. The desktop, phone and pending peers use UDP 4244 for local discovery and keep both public lighthouses. An optional `HOME_LIGHTHOUSE_UPSTREAM_ADDR` adds a second private IPv4 endpoint to the phone template for use on the upstream Wi-Fi. The installed phone profile requires a separate update.
+
+Run the lighthouse independently if the home relay needs to keep registering with the public lighthouses. Give each instance its own certificate, overlay address, UDP port and control socket. Manage the local services and their blocklists on the router. The deploy command covers the public servers only.
+
+## Optional home relay
+
+Set `HOME_RELAY` and `HOME_RELAY_IP` together in the private inventory to include an independently installed relay. Use the certificate name and overlay IPv4 address. Save its public certificate under `~/.config/nebula-mesh/<name>/<name>.crt`. The status command checks reachability and the daily timer checks expiry. The VPS deployments and lighthouse list stay unchanged.
+
+The desktop, phone and pending peer templates advertise this relay alongside both VPS relays. Reimporting a phone profile is only necessary to change what the phone itself advertises. Existing clients that use relays can learn a destination's relays from the lighthouses. The router is administered separately. Apply blocklist changes to it as well as the other independently managed peers.
+
+## Location-aware relay preference
+
+The desktop renderer derives the preference network from the inventory LAN containing `HOME_RELAY_LAN` when the same home node provides discovery and relaying. The custom `nebula-privsep` worker uses the configured relay list order. Direct connections get a 12 ms head start. On the selected LAN the first relay gets 160 ms before the second, then the remaining candidates can join after another 160 ms. Outside this LAN, the relays race. The same policy is installed in the wired peer's private YAML. Normal endpoint sync preserves each host's local preference settings. Recheck those settings after a LAN change.
+
+The patched worker handles both outgoing handshakes and incoming relayed requests. Two stock clients keep their own behavior. A relay can still lose the race if its transport takes too long to establish. See `~/repos/nebula-privsep/README.md` for the build and test procedure.
+
 ## Changing the policy
 
 Edit the tracked templates and private inventory. Preview and apply only the relevant target.
