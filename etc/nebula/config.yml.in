@@ -16,6 +16,9 @@ lighthouse:
     "100.64.0.0/10": false
 preferred_ranges: ["${LAN1}", "${LAN2}"]
 listen:
+  udp_offloads: false
+  read_buffer: 4194304
+  write_buffer: 4194304
   host: 0.0.0.0
   port: 4242
 punchy:
@@ -25,6 +28,8 @@ relay:
   relays: ${RELAYS}
 ${RELAY_PREFERENCE}  use_relays: true
 tun:
+  use_offloads: false
+  mtu: 1300
   dev: nebula0
 firewall:
   outbound:
@@ -41,3 +46,6 @@ counters:
   requery_every_packets: 53
 timers:
   requery_wait_duration: 30s
+local_api:
+  control:
+    group: nebula

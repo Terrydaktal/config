@@ -10,7 +10,9 @@ config/
 ├── etc/
 │   ├── nebula/config.yml.in
 │   └── systemd/system/
-│       └── nebula-mesh.service
+│       ├── nebula-mesh.service
+│       ├── nebula-jumbo.service
+│       └── nebula-jumbo.service.d/privsep.conf
 ├── systemd/user/
 │   ├── nebula-expiry.service
 │   └── nebula-expiry.timer
@@ -24,7 +26,7 @@ config/
         └── nebula-lighthouse.service
 ```
 
-- Restore `~/Dev/nebula-admin/` alongside `~/Dev/config/` before using either Nebula bootstrap option. The installer links `~/.local/bin/nebula-admin` to `~/Dev/nebula-admin/scripts/mesh.py`. Keep both directories in place. The software project includes the deployment helper and tests.
+- Restore `~/Dev/nebula-admin/` alongside `~/Dev/config/` before using either Nebula bootstrap option. The installer links `~/.local/bin/nebula-admin` to `~/Dev/nebula-admin/scripts/mesh.py`. Keep both directories in place. The software project includes the deployment helper, benchmark tools and tests.
 - The system unit reads `/etc/nebula/config.yml`. The expiry timer activates a separate user service daily around 09:00 local time. The relay unit runs a lighthouse with packet forwarding enabled and the tunnel interface disabled.
 
 ## Private inputs and recovery
@@ -90,6 +92,14 @@ The desktop, phone and pending peer templates advertise this relay alongside bot
 The desktop renderer derives the preference network from the inventory LAN containing `HOME_RELAY_LAN` when the same home node provides discovery and relaying. The custom `nebula-privsep` worker uses the configured relay list order. Direct connections get a 12 ms head start. On the selected LAN the first relay gets 160 ms before the second, then the remaining candidates can join after another 160 ms. Outside this LAN, the relays race. The same policy is installed in the wired peer's private YAML. Normal endpoint sync preserves each host's local preference settings. Recheck those settings after a LAN change.
 
 The patched worker handles both outgoing handshakes and incoming relayed requests. Two stock clients keep their own behavior. A relay can still lose the race if its transport takes too long to establish. See `~/repos/nebula-privsep/README.md` for the build and test procedure.
+
+## Optional wired jumbo frames
+
+The desktop template sets a base MTU of 1300, requests 4 MiB UDP read and write buffers, and disables UDP and TUN offloads. The optional `nebula-jumbo.service` manages larger MTUs for a verified wired peer. It is installed separately from `nebula-admin install`.
+
+For the privilege-separated worker, set `local_api.control.group` to `nebula` in each wired host's `/etc/nebula/config.yml`. The desktop template includes this setting. Preserve it in the AI host's private configuration too. The group must exist before the service starts. The mesh service provides a group-traversable runtime directory. Install `etc/systemd/system/nebula-jumbo.service.d/privsep.conf` at the matching path under `/etc` as root:root 0644. This gives the monitor access to the control socket so it can verify the active peer endpoint. Keep the group restricted because it also grants access to the node key.
+
+For recovery, restore `~/Dev/nebula-admin/scripts/jumbo.py` to `/usr/local/lib/nebula-mesh/jumbo.py`, the system unit to `/etc/systemd/system/nebula-jumbo.service`, and the matching host's private `jumbo.json` to `/etc/nebula/jumbo.json`. Use root ownership and permissions 0644 for the code and unit, 0600 for the host settings. Reload systemd, then enable and start the unit. Verify the peer and gateway routes with `ip route get`. Stopping the unit restores ordinary MTUs.
 
 ## Changing the policy
 
