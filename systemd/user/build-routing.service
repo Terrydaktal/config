@@ -1,0 +1,16 @@
+[Unit]
+Description=Route interactive build processes into build.slice
+Requires=build.slice
+After=build.slice
+
+[Service]
+ExecStart=%h/.local/bin/uv run --offline --no-project --python /usr/bin/python python -IB %h/.local/libexec/build-routing.py
+Environment=UV_CACHE_DIR=/data/.cache/uv
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_UNIX
+Restart=on-failure
+SuccessExitStatus=143
+RestartSec=5s
+
+[Install]
+WantedBy=default.target

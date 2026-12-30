@@ -57,6 +57,21 @@ shells without a local user manager socket. Child processes share the
 scope, including programs started by `cargo run`. A failed command is
 never retried. Use `type -a make` to check which executable wins.
 
+`build-routing.service` watches executable opens with inotify. It reads
+the tool names with CPU masks from the installed rules, checks processes
+owned by the current user and asks systemd to create scopes using PID file
+descriptors. Existing cache servers are included at startup. Processes in
+session scopes and ordinary application scopes are eligible. Other services,
+containers and custom slices retain their own placement. The helper also
+sets the reset-on-fork flag on terminal and xremap threads to avoid passing
+their elevated priority to child commands.
+
+The watcher is the fallback for absolute paths, cached tool paths and
+environments that put another tool directory first. Short jobs can finish
+before detection. To run a specific binary in the slice immediately, use
+`systemd-run --user --scope --slice=build.slice --expand-environment=no -- /usr/bin/make`.
+Use `systemctl --user status build.slice` to inspect running scopes.
+
 ### Gradle and Kotlin
 
 The optional user units in `systemd/user/` watch HotSpot's
@@ -68,6 +83,8 @@ a different temporary directory may escape detection.
 
 ### User installation
 
+The routing helper uses the system Python with dbus-python and a systemd
+user manager supporting PIDFDs and delegated CPU, cpuset and I/O controllers.
 From the repository root, install the user units separately with
 
 ```sh
@@ -75,16 +92,20 @@ mkdir -p ~/.local/libexec ~/.local/bin ~/.config/systemd/user
 ln -s "$PWD/systemd/user/build-jvm-priority.py" ~/.local/libexec/
 ln -s "$PWD/systemd/user/build-jvm-priority.path" ~/.config/systemd/user/
 ln -s "$PWD/systemd/user/build-jvm-priority.service" ~/.config/systemd/user/
+ln -s "$PWD/systemd/user/build-routing.py" ~/.local/libexec/
+ln -s "$PWD/systemd/user/build-routing.service" ~/.config/systemd/user/
 ln -s "$PWD/systemd/user/build.slice" ~/.config/systemd/user/
 systemctl --user daemon-reload
-systemctl --user enable --now build-jvm-priority.path
+systemctl --user enable --now build-jvm-priority.path build-routing.service
 systemctl --user start build-jvm-priority.service
 for tool in cargo make ninja cmake meson; do
     ln -s "$PWD/systemd/user/build-launch" "$HOME/.local/bin/$tool"
 done
 ```
 
-The service runs with `~/.local/bin/uv` in offline mode. To stop the
-JVM policy, disable the path with
-`systemctl --user disable --now build-jvm-priority.path`. Existing
-processes retain their scheduling settings until changed or restarted.
+The Python helpers use `~/.local/bin/uv` in offline mode. The five
+launcher links operate independently of the watcher. To stop background
+routing and JVM updates, run
+`systemctl --user disable --now build-routing.service build-jvm-priority.path`.
+Existing scopes last until their jobs exit. Stopping the slice directly
+can terminate builds. Ananicy's per-process rules remain independent.
