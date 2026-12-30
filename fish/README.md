@@ -76,11 +76,12 @@ redirects elevated `rm` to Trash.
 
 ### Chat Sessions
 
-Typing `codex`, `agy`, or `~/tasks/qwen/scripts/pi-remote-qwen-radiance` in an
+Typing `codex`, `agy`, or `pi` in an
 interactive Fish terminal on this host opens a session on the same tmux server
 from the desktop, Mosh, SSH, or a local console. The name is the physical working
-directory followed by the app, for example `~/Dev/netmgr-codex` or `~/Dev/netmgr-pi`. Plain
-`pi` does not create a tmux session.
+directory followed by the app, for example `~/Dev/netmgr-codex` or `~/Dev/netmgr-pi`. The desktop
+`pi` command uses the current fork with `--no-install --thinking xhigh --session last`.
+`pi-stock` runs the previous standalone CLI directly.
 Path characters that would interfere with tmux targeting are percent-encoded.
 In XFCE Terminal, Ctrl+C in Codex only copies a selection. Ctrl+Shift+C
 keeps Codex's editing and interrupt actions but detaches instead of quitting.
@@ -110,8 +111,7 @@ creating a session. Use `command codex` or `command agy` to run
 the underlying executable directly. These bypass
 the Fish defaults too: the Codex function retains its existing approval and
 sandbox bypass, and the agy function still removes the SSH variables.
-For a direct Radiance run, use
-`env -u DESKTOP_AGENT_TMUX_FISH ~/tasks/qwen/scripts/pi-remote-qwen-radiance`.
+For a direct desktop Pi launch, use `env -u DESKTOP_AGENT_TMUX_FISH pi`.
 
 New Fish shells load this automatically. In an existing prompt, run
 `source ~/Dev/config/fish/agents.fish` to enable it there without reopening the
