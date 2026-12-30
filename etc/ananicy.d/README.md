@@ -17,6 +17,10 @@ Compilers and linkers keep nice `+5` and use idle I/O priority. The
 sccache rule uses nice `+6`. The ctest, xz and zstd rules only adjust
 niceness. The tmux rule uses normal CPU scheduling, nice `-4` and
 best-effort I/O so the shared server can respond during a build.
+The terminal uses nice `-6`, xremap uses `-8`, and Spectacle uses `-12`.
+The xremap user service also requests its priority at startup. That requires
+a user manager with a sufficient nice limit. Ananicy can still set the
+priority after launch.
 
 ## Install
 

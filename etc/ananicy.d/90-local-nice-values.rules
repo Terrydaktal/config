@@ -36,3 +36,6 @@
 {"name":"javac","nice":5,"ioclass":"idle","cpuset":"0-13,16-29"}
 {"name":"sccache","nice":6,"ioclass":"idle","cpuset":"0-13,16-29"}
 {"name":"tmux","nice":-4,"sched":"normal","ioclass":"best-effort","ionice":4}
+{"name":"spectacle","nice":-12,"sched":"normal","ioclass":"best-effort"}
+{"name":"xfce4-terminal","nice":-6}
+{"name":"xremap","nice":-8}
