@@ -1,0 +1,8 @@
+[Unit]
+Description=Shared CPU and I/O budget for local builds
+
+[Slice]
+CPUWeight=25
+IOWeight=25
+# 9950X SMT siblings 14/30 and 15/31 stay available for other work.
+AllowedCPUs=0-13 16-29

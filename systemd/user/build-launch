@@ -1,0 +1,55 @@
+#!/usr/bin/bash -p
+# Install under each driver name. Keep the real tool's cwd and file descriptors.
+set -eu
+_build_name=${0##*/}
+case $_build_name in
+cargo | make | ninja | cmake | meson) ;;
+*)
+	printf 'Invoke this launcher as cargo, make, ninja, cmake or meson.\n' >&2
+	exit 64
+	;;
+esac
+
+# Skip every copy of this launcher on PATH. Keep the original name of Rustup's proxy.
+_build_driver=
+_build_path=${PATH-}:
+while [[ -n $_build_path ]]; do
+	_build_dir=${_build_path%%:*}
+	_build_path=${_build_path#*:}
+	_build_candidate=${_build_dir:-.}/$_build_name
+	if [[ -f $_build_candidate && -x $_build_candidate && ! $_build_candidate -ef $0 ]]; then
+		_build_driver=$_build_candidate
+		break
+	fi
+done
+
+# Some agent shells start without Rustup on PATH. Cargo also needs rustc and rustdoc.
+if [[ -z $_build_driver && $_build_name == cargo && -n ${HOME-} ]]; then
+	_build_candidate=$HOME/.cargo/bin/cargo
+	if [[ -f $_build_candidate && -x $_build_candidate && ! $_build_candidate -ef $0 ]]; then
+		_build_driver=$_build_candidate
+		export PATH="${PATH:+$PATH:}$HOME/.cargo/bin"
+	fi
+fi
+if [[ -z $_build_driver ]]; then
+	printf 'Cannot find the underlying %s executable.\n' "$_build_name" >&2
+	exit 127
+fi
+
+# Only move desktop and login jobs. Nested builds and jobs in custom slices
+# already have a scheduling policy. Isolated shells may lack a user manager.
+if [[ $EUID != 0 && -x /usr/bin/systemd-run && -S ${XDG_RUNTIME_DIR-}/systemd/private ]] &&
+	IFS= read -r _build_group </proc/self/cgroup; then
+	_build_base=0::/user.slice/user-$UID.slice
+	case $_build_group in
+	"$_build_base"/session-*.scope | "$_build_base"/user@"$UID".service/app.slice/*)
+		# A parent systemd-run can already own the default PID-based scope.
+		# Never retry on a non-zero status. The build itself may have failed.
+		exec /usr/bin/systemd-run --user --scope --quiet --collect \
+			--unit="build-$_build_name-$$-$SRANDOM.scope" \
+			--slice=build.slice --expand-environment=no --description="Build with $_build_name" \
+			-- "$_build_driver" "$@"
+		;;
+	esac
+fi
+exec -- "$_build_driver" "$@"

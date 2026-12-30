@@ -37,7 +37,27 @@ sudo systemctl restart ananicy-cpp.service
 
 `bootstrap.sh` installs this rule set but does not restart the daemon.
 
-## Gradle and Kotlin
+## Build scheduling
+
+The user unit `build.slice` shares a CPU weight of 25 and an I/O weight
+of 25 across concurrent builds. It uses the same CPU set as Ananicy.
+Weights apply relative to sibling slices under contention. There is no
+CPU quota. Disk scheduling depends on the active block I/O controller.
+
+`systemd/user/build-launch` is installed under five names in
+`~/.local/bin`. When that directory wins the PATH lookup, `cargo`,
+`make`, `ninja`, `cmake` and `meson` start in a user scope under
+`build.slice`. The launcher skips its own links while finding the real
+tool. If Cargo is missing from PATH, it tries `~/.cargo/bin/cargo` and
+adds the Rustup directory to that command's PATH.
+
+Login sessions and applications in `app.slice` use the launcher. Calls
+already inside a build or another dedicated slice run in place, as do
+shells without a local user manager socket. Child processes share the
+scope, including programs started by `cargo run`. A failed command is
+never retried. Use `type -a make` to check which executable wins.
+
+### Gradle and Kotlin
 
 The optional user units in `systemd/user/` watch HotSpot's
 `/tmp/hsperfdata_$USER` directory. When a JVM starts or exits, the
@@ -46,16 +66,22 @@ Gradle workers and Kotlin compiler daemons. Other Java applications
 retain their existing settings. JVMs with performance data disabled or
 a different temporary directory may escape detection.
 
+### User installation
+
 From the repository root, install the user units separately with
 
 ```sh
-mkdir -p ~/.local/libexec ~/.config/systemd/user
+mkdir -p ~/.local/libexec ~/.local/bin ~/.config/systemd/user
 ln -s "$PWD/systemd/user/build-jvm-priority.py" ~/.local/libexec/
 ln -s "$PWD/systemd/user/build-jvm-priority.path" ~/.config/systemd/user/
 ln -s "$PWD/systemd/user/build-jvm-priority.service" ~/.config/systemd/user/
+ln -s "$PWD/systemd/user/build.slice" ~/.config/systemd/user/
 systemctl --user daemon-reload
 systemctl --user enable --now build-jvm-priority.path
 systemctl --user start build-jvm-priority.service
+for tool in cargo make ninja cmake meson; do
+    ln -s "$PWD/systemd/user/build-launch" "$HOME/.local/bin/$tool"
+done
 ```
 
 The service runs with `~/.local/bin/uv` in offline mode. To stop the
