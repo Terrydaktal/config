@@ -311,7 +311,9 @@ user_files() {
 	for name in org.xfce.mousepad.desktop net.local.copyq.desktop; do
 		user_file "$data/applications/$name" "$REPO_DIR/applications/$name"
 	done
+	user_file "$config/environment.d/90-nvidia-compute.conf" "$REPO_DIR/environment.d/90-nvidia-compute.conf"
 	user_file "$config/environment.d/90-nvidia-vaapi.conf" "$REPO_DIR/environment.d/90-nvidia-vaapi.conf"
+	user_file "$config/environment.d/90-triton.conf" "$REPO_DIR/environment.d/90-triton.conf"
 	user_file "$bin/google-chrome-fast" "$REPO_DIR/chrome/google-chrome-fast" helper
 	user_file "$config/chrome-flags.conf" "$REPO_DIR/chrome/chrome-flags.conf"
 
