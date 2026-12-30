@@ -1,5 +1,9 @@
 [Unit]
 Description=Apply build CPU and I/O settings to Gradle and Kotlin daemons
+# HotSpot creates and removes files in bursts. Each successful scan takes
+# at least 250 ms, so this limit catches rapid failures while allowing bursts.
+StartLimitIntervalSec=10s
+StartLimitBurst=45
 
 [Service]
 Type=oneshot

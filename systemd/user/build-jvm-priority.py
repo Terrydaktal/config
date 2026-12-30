@@ -27,7 +27,7 @@ def update(proc: Path) -> None:
         tid = int(task.name)
         try:
             mask = os.sched_getaffinity(tid)
-            reduced = mask - {15, 31}
+            reduced = mask - {14, 15, 30, 31}
             if reduced and reduced != mask:
                 os.sched_setaffinity(tid, reduced)
             if os.sched_getscheduler(tid) == os.SCHED_OTHER and os.getpriority(os.PRIO_PROCESS, tid) < 5:

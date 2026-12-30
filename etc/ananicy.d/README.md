@@ -8,8 +8,8 @@ ananicy.d/
 
 These system-wide rules target the Ryzen 9950X on this workstation.
 Check `lscpu -e=CPU,CORE` before installing them on another machine.
-CPUs 15 and 31 share a physical core here. The build tools use
-`0-14,16-30` so both threads of that core remain available to other work.
+CPUs 14 and 30 share a physical core, as do 15 and 31. Build tools use
+`0-13,16-29` to leave those two cores available for other work.
 Ananicy applies the mask after it detects the process. Children inherit
 the mask, so long-running build drivers and caches are included too.
 
