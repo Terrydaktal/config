@@ -69,6 +69,9 @@ class MouseShortcutTests(unittest.TestCase):
             "KEY_KPENTER": "KEY_MUTE",
             "KEY_KPASTERISK": cancel,
             "KEY_KPSLASH": cancel,
+            "C-KEY_KPSLASH": {"launch": [
+                SCOPED_LAUNCH, "/home/lewis/Dev/dictation/whisper/transcribe-and-type.py", "--retry-cancelled",
+            ]},
             "C-w": None,
             "C-Shift-Up": "F24",
             "C-Shift-Super-Up": "F24",
