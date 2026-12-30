@@ -48,7 +48,7 @@ These templates assume a Linux amd64 desktop with systemd, OpenSSH, sudo, iputil
    | `phone/<PHONE>-london.crt` | Prior phone certificate, used as current if the Flint certificate is absent |
    | `phone/<PHONE>.crt` | Legacy phone certificate, if issued |
 
-3. Provision `ca.crt`, `<name>.crt` and the matching `<name>.key` on each host. Use root-owned `/etc/nebula` on the desktop and `~/.config/nebula` on each relay. Use 0600 for owner-only keys. For the optional privilege-separated Linux service, follow `~/repos/nebula-privsep/README.md` before starting the service. Restore its two programs and service overrides separately. Use root:nebula 0750 for the system config directory and root:nebula 0640 for its active YAML, node key and certificates. Reserve the group for the service and wired monitor. If credentials are lost, issue replacements with the existing CA and revoke the missing credentials. The installer never creates a CA, rotates keys or copies device keys between hosts.
+3. Provision `ca.crt`, `<name>.crt` and the matching `<name>.key` on each host. Use root-owned `/etc/nebula` on the desktop and `~/.config/nebula` on each relay. Use 0600 for owner-only keys. For the optional privilege-separated Linux service, follow `~/repos/nebula/README.md` before starting the service. Restore its two programs and service overrides separately. Use root:nebula 0750 for the system config directory and root:nebula 0640 for its active YAML, node key and certificates. Reserve the group for the service and wired monitor. If credentials are lost, issue replacements with the existing CA and revoke the missing credentials. The installer never creates a CA, rotates keys or copies device keys between hosts.
 4. Restore SSH authentication and verify each relay's host key independently. Set up lingering for the relay account and permit inbound UDP 4242 in the VPS and provider firewalls. Preserve your management SSH access. Deployment leaves those firewall policies alone.
 5. From `~/Dev/config`, run the dedicated bootstrap command. Use the combined flag only during a full workstation migration.
 
@@ -93,7 +93,7 @@ The desktop, phone and pending peer templates advertise this relay alongside bot
 
 The desktop renderer derives the preference network from the inventory LAN containing `HOME_RELAY_LAN` when the same home node provides discovery and relaying. The custom `nebula-privsep` worker uses the configured relay list order. Direct connections get a 12 ms head start. On the selected LAN the first relay gets 160 ms before the second, then the remaining candidates can join after another 160 ms. Outside this LAN, the relays race. The same policy is installed in the wired peer's private YAML. Normal endpoint sync preserves each host's local preference settings. Recheck those settings after a LAN change.
 
-The patched worker handles both outgoing handshakes and incoming relayed requests. Two stock clients keep their own behavior. A relay can still lose the race if its transport takes too long to establish. See `~/repos/nebula-privsep/README.md` for the build and test procedure.
+The patched worker handles both outgoing handshakes and incoming relayed requests. Two stock clients keep their own behavior. A relay can still lose the race if its transport takes too long to establish. See `~/repos/nebula/README.md` for the build and test procedure.
 
 ## Optional wired jumbo frames
 
