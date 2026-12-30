@@ -180,6 +180,17 @@ end
                 self.assert_argv([*prefix, "rm", "--", "a b"], [*prefix, trash, "--", "a b"])
         self.assert_argv(["command", "rm", "a"], [trash, "a"], helper=True)
 
+    def test_saved_trash_alias_ignores_blank_lines_only(self):
+        trash = str(self.local / "trash")
+        saved = (
+            f"function rm --wraps={trash} --description 'alias rm {trash}'\n"
+            f"  {trash} $argv\n"
+            "        \n"
+            "end"
+        )
+        self.assert_argv(["rm", "/opt/LeadDBS"], [trash, "/opt/LeadDBS"], extra=saved)
+        self.assert_rejected(["rm", "item"], extra=saved.replace("\nend", "\n  echo second\nend"))
+
     def test_literal_runtime_arguments_never_become_shell_source(self):
         marker = self.root / "must-not-exist"
         values = [

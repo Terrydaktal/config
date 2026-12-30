@@ -149,7 +149,8 @@ if status is-interactive
                 printf 'sudo: %s is a shell function, not a command alias; use its external command explicitly\n' "$argv[1]" >&2
                 return 2
             end
-            set -l definition (functions --no-details --color=never -- "$argv[1]")
+            # Saved Fish aliases can include whitespace-only lines before end.
+            set -l definition (functions --no-details --color=never -- "$argv[1]" | string match -rv '^[[:space:]]*$')
             if test (count $definition) -ne 3; or not string match -q '* $argv' -- "$definition[2]"
                 printf 'sudo: only single-command literal aliases can be elevated automatically\n' >&2
                 return 2
